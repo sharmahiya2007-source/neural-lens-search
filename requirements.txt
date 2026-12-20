@@ -1,0 +1,8 @@
+exa-py
+google-genai
+fastapi
+uvicorn
+pydantic
+python-dotenv
+streamlit
+httpx
