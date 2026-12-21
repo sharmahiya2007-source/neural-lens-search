@@ -6,201 +6,269 @@ def apply_minimal_style() -> None:
     st.markdown(
         """
         <style>
-            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+            @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
-            html, body, [class*="css"] {
-                font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            /* Base canvas & typography */
+            .stApp {
+                background-color: #FAF9F6 !important;
+                font-family: 'Plus Jakarta Sans', -apple-system, sans-serif !important;
+                color: #1C1917 !important;
             }
-            /* Main layout */
+            /* Hide default Streamlit chrome (toolbar, Deploy button, footer) */
+            header[data-testid="stHeader"] {
+                background: transparent !important;
+                height: 0 !important;
+            }
+            #MainMenu, footer, .stDeployButton {
+                display: none !important;
+            }
+            /* Tighter, intentional page container */
             .block-container {
-                max-width: 980px;
-                padding-top: 2.75rem;
-                padding-bottom: 4rem;
+                max-width: 920px !important;
+                padding-top: 2.2rem !important;
+                padding-bottom: 4rem !important;
             }
-            /* Hero title & subtitle */
+            /* Sidebar: warm stone surface */
+            section[data-testid="stSidebar"] {
+                background-color: #F4F2EE !important;
+                border-right: 1px solid #E7E5E4 !important;
+            }
+            section[data-testid="stSidebar"] h3 {
+                font-family: 'JetBrains Mono', monospace !important;
+                font-size: 0.7rem !important;
+                text-transform: uppercase !important;
+                letter-spacing: 0.1em !important;
+                color: #78716C !important;
+                margin-bottom: 0.6rem !important;
+            }
+
+            /* Editorial Hero */
             .hero-wrap {
                 text-align: center;
-                margin-bottom: 1.75rem;
-                margin-top: 1.5rem;
+                margin: 1.8rem 0 1.4rem 0;
             }
-            .hero-badge {
-                display: inline-block;
-                font-size: 0.72rem;
-                font-weight: 600;
-                letter-spacing: 0.06em;
+            .hero-eyebrow {
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 0.68rem;
+                letter-spacing: 0.14em;
                 text-transform: uppercase;
-                color: #475569;
-                background: #F1F5F9;
-                border: 1px solid #E2E8F0;
-                border-radius: 999px;
-                padding: 0.25rem 0.7rem;
-                margin-bottom: 0.75rem;
+                color: #78716C;
+                margin-bottom: 0.5rem;
             }
             .hero-title {
-                font-size: 2.5rem;
-                font-weight: 700;
-                letter-spacing: -0.04em;
-                color: #0F172A;
-                margin: 0;
-                line-height: 1.1;
+                font-family: 'Instrument Serif', Georgia, serif !important;
+                font-size: 3.6rem !important;
+                font-weight: 400 !important;
+                letter-spacing: -0.02em !important;
+                color: #1C1917 !important;
+                line-height: 1.02 !important;
+                margin: 0 !important;
+            }
+            .hero-title span {
+                font-style: italic;
+                color: #57534E;
             }
             .hero-subtitle {
-                font-size: 1rem;
-                color: #64748B;
-                margin-top: 0.55rem;
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                font-size: 0.96rem;
+                color: #57534E;
+                margin-top: 0.6rem;
+                font-weight: 400;
             }
-            /* Sidebar */
-            section[data-testid="stSidebar"] {
-                background-color: #F8FAFC;
-                border-right: 1px solid #E2E8F0;
+
+            /* Mode selector centered & tight */
+            div[data-testid="stRadio"] > div {
+                justify-content: center !important;
+                gap: 0.75rem !important;
+                margin-bottom: 0.35rem !important;
             }
-            /* Remove clunky border around st.form */
+            div[data-testid="stRadio"] label {
+                font-family: 'Plus Jakarta Sans', sans-serif !important;
+                font-size: 0.84rem !important;
+                font-weight: 500 !important;
+                color: #44403C !important;
+            }
+
+            /* Elevated search bar */
             div[data-testid="stForm"] {
                 border: none !important;
                 padding: 0 !important;
                 background: transparent !important;
             }
-            /* Elevated search input */
             div[data-testid="stTextInput"] input {
                 background-color: #FFFFFF !important;
-                color: #0F172A !important;
-                border: 1px solid #CBD5E1 !important;
-                border-radius: 12px !important;
-                padding: 0.8rem 1rem !important;
-                font-size: 0.96rem !important;
-                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
-                transition: border-color 0.15s ease, box-shadow 0.15s ease;
+                color: #1C1917 !important;
+                border: 1px solid #D6D3D1 !important;
+                border-radius: 14px !important;
+                padding: 0.9rem 1.15rem !important;
+                font-family: 'Plus Jakarta Sans', sans-serif !important;
+                font-size: 0.95rem !important;
+                box-shadow: 0 4px 20px rgba(28, 25, 23, 0.04) !important;
+                transition: all 0.18s ease;
             }
             div[data-testid="stTextInput"] input:focus {
-                border-color: #0F172A !important;
-                box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08) !important;
+                border-color: #1C1917 !important;
+                box-shadow: 0 6px 24px rgba(28, 25, 23, 0.08) !important;
             }
-            /* Primary Search button */
             div[data-testid="stFormSubmitButton"] button {
-                background-color: #0F172A !important;
-                color: #FFFFFF !important;
+                background-color: #1C1917 !important;
+                color: #FAF9F6 !important;
                 border: none !important;
-                border-radius: 12px !important;
-                padding: 0.78rem 1.1rem !important;
-                font-weight: 500 !important;
-                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
-                transition: background-color 0.15s ease, transform 0.1s ease;
+                border-radius: 14px !important;
+                padding: 0.88rem 1.2rem !important;
+                font-family: 'Plus Jakarta Sans', sans-serif !important;
+                font-size: 0.9rem !important;
+                font-weight: 600 !important;
+                letter-spacing: 0.01em !important;
+                box-shadow: 0 4px 12px rgba(28, 25, 23, 0.14) !important;
+                transition: all 0.15s ease;
             }
             div[data-testid="stFormSubmitButton"] button:hover {
-                background-color: #1E293B !important;
+                background-color: #292524 !important;
                 transform: translateY(-1px);
             }
+
             /* Sample prompt & history buttons */
             .stButton > button {
                 background-color: #FFFFFF !important;
-                color: #334155 !important;
-                border: 1px solid #E2E8F0 !important;
+                color: #44403C !important;
+                border: 1px solid #E7E5E4 !important;
                 border-radius: 12px !important;
                 text-align: left !important;
-                font-size: 0.84rem !important;
-                line-height: 1.42 !important;
+                font-family: 'Plus Jakarta Sans', sans-serif !important;
+                font-size: 0.82rem !important;
+                line-height: 1.45 !important;
                 padding: 0.8rem 0.95rem !important;
                 height: auto !important;
                 white-space: normal !important;
-                box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03) !important;
+                box-shadow: none !important;
                 transition: all 0.15s ease;
             }
             .stButton > button:hover {
-                background-color: #F8FAFC !important;
-                border-color: #94A3B8 !important;
-                color: #0F172A !important;
+                border-color: #A8A29E !important;
+                color: #1C1917 !important;
+                background-color: #FFFFFF !important;
                 transform: translateY(-1px);
+                box-shadow: 0 4px 14px rgba(28, 25, 23, 0.05) !important;
             }
-            /* Answer container */
+
+            /* Thin warm divider */
+            hr {
+                border-color: #E7E5E4 !important;
+                margin: 1.4rem 0 !important;
+            }
+
+            /* Section subheaders */
+            h3 {
+                font-family: 'Instrument Serif', Georgia, serif !important;
+                font-size: 1.55rem !important;
+                font-weight: 400 !important;
+                letter-spacing: -0.01em !important;
+                color: #1C1917 !important;
+            }
+
+            /* Answer card */
             .answer-card {
                 background: #FFFFFF;
-                border: 1px solid #E2E8F0;
-                border-radius: 14px;
-                padding: 1.35rem 1.5rem;
-                line-height: 1.65;
-                color: #1E293B;
-                box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+                border: 1px solid #E7E5E4;
+                border-radius: 16px;
+                padding: 1.5rem 1.7rem;
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                font-size: 0.95rem;
+                line-height: 1.72;
+                color: #292524;
+                box-shadow: 0 2px 12px rgba(28, 25, 23, 0.03);
+            }
+            .answer-card h3 {
+                font-family: 'Instrument Serif', Georgia, serif;
+                font-size: 1.35rem;
+                margin: 1rem 0 0.35rem 0;
+                color: #1C1917;
             }
             .cite-pill {
+                font-family: 'JetBrains Mono', monospace;
                 display: inline-block;
-                font-size: 0.72rem;
-                font-weight: 600;
-                color: #0F172A;
-                background: #F1F5F9;
-                border: 1px solid #CBD5E1;
+                font-size: 0.68rem;
+                font-weight: 500;
+                color: #1C1917 !important;
+                background: #F4F2EE;
+                border: 1px solid #D6D3D1;
                 border-radius: 5px;
-                padding: 0.05rem 0.35rem;
-                margin: 0 0.1rem;
+                padding: 0.05rem 0.38rem;
+                margin: 0 0.12rem;
                 vertical-align: middle;
-                text-decoration: none;
+                text-decoration: none !important;
+                transition: background 0.15s ease;
             }
-            /* Source cards with favicon & hover lift */
+            .cite-pill:hover {
+                background: #1C1917;
+                color: #FAF9F6 !important;
+                border-color: #1C1917;
+            }
+
+            /* Source cards */
             .source-card {
                 background-color: #FFFFFF;
-                border: 1px solid #E2E8F0;
-                border-radius: 12px;
-                padding: 0.95rem 1.05rem;
-                margin-bottom: 0.75rem;
-                transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+                border: 1px solid #E7E5E4;
+                border-radius: 14px;
+                padding: 1rem 1.1rem;
+                margin-bottom: 0.7rem;
+                transition: all 0.15s ease;
             }
             .source-card:hover {
-                border-color: #94A3B8;
+                border-color: #A8A29E;
                 transform: translateY(-1px);
-                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+                box-shadow: 0 6px 16px rgba(28, 25, 23, 0.05);
             }
             .source-header {
                 display: flex;
                 align-items: center;
                 gap: 0.45rem;
-                margin-bottom: 0.25rem;
+                margin-bottom: 0.3rem;
             }
             .source-favicon {
-                width: 15px;
-                height: 15px;
+                width: 14px;
+                height: 14px;
                 border-radius: 3px;
             }
             .source-domain {
-                font-size: 0.74rem;
-                color: #64748B;
-                font-weight: 500;
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 0.7rem;
+                color: #78716C;
             }
             .source-title {
+                font-family: 'Plus Jakarta Sans', sans-serif;
                 font-weight: 600;
-                font-size: 0.92rem;
-                color: #0F172A !important;
+                font-size: 0.9rem;
+                color: #1C1917 !important;
                 text-decoration: none !important;
                 display: block;
-                line-height: 1.35;
+                line-height: 1.38;
             }
             .source-title:hover {
-                color: #2563EB !important;
+                text-decoration: underline !important;
             }
             .source-snippet {
-                font-size: 0.83rem;
-                color: #475569;
-                margin-top: 0.4rem;
-                line-height: 1.45;
+                font-size: 0.82rem;
+                color: #57534E;
+                margin-top: 0.38rem;
+                line-height: 1.5;
             }
-            /* Meta pills */
+
+            /* Meta pills (JetBrains Mono) */
             .meta-row {
                 display: flex;
-                gap: 0.5rem;
-                margin-bottom: 1.1rem;
+                gap: 0.45rem;
+                margin-bottom: 0.9rem;
             }
             .meta-badge {
-                font-size: 0.75rem;
-                font-weight: 500;
-                color: #475569;
-                background-color: #F8FAFC;
-                border: 1px solid #E2E8F0;
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 0.7rem;
+                color: #57534E;
+                background-color: #F4F2EE;
+                border: 1px solid #E7E5E4;
                 border-radius: 999px;
-                padding: 0.22rem 0.7rem;
-            }
-            /* Segmented radio pills */
-            div[data-testid="stRadio"] > div {
-                justify-content: center;
-                gap: 0.5rem;
-                margin-bottom: 0.5rem;
+                padding: 0.2rem 0.65rem;
             }
         </style>
         """,
@@ -212,9 +280,9 @@ def render_hero() -> None:
     st.markdown(
         """
         <div class="hero-wrap">
-            <div class="hero-badge">Semantic AI Search</div>
-            <h1 class="hero-title">NeuralLens</h1>
-            <p class="hero-subtitle">Describe what you're looking for in plain English and get grounded, cited answers.</p>
+            <div class="hero-eyebrow">Neural Search Engine · v1.0</div>
+            <h1 class="hero-title">Neural<span>Lens</span></h1>
+            <p class="hero-subtitle">Ask in plain English. Get grounded answers with verified sources.</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -223,12 +291,12 @@ def render_hero() -> None:
 
 def render_meta_badges(result: dict) -> None:
     latency = result.get("latency_ms", 0)
-    cache_label = "Cache hit" if result.get("cache_hit") else "Live fetch"
-    mode = result.get("mode", "quick").title()
+    cache_label = "CACHE HIT" if result.get("cache_hit") else "LIVE FETCH"
+    mode = result.get("mode", "quick").upper()
     st.markdown(
         f"""
         <div class="meta-row">
-            <span class="meta-badge">Mode: {mode}</span>
+            <span class="meta-badge">{mode}</span>
             <span class="meta-badge">{latency} ms</span>
             <span class="meta-badge">{cache_label}</span>
         </div>
@@ -238,7 +306,6 @@ def render_meta_badges(result: dict) -> None:
 
 
 def format_citations(text: str, sources: list) -> str:
-    """Replaces [1], [2] with crisp inline citation pills linked to their source URLs."""
     url_map = {str(s.get("id")): s.get("url", "#") for s in sources}
 
     def _replace(match: re.Match) -> str:
