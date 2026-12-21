@@ -5,9 +5,19 @@ from components import apply_minimal_style, render_meta_badges, render_source_ca
 st.set_page_config(page_title="NeuralLens Search", page_icon="🔎", layout="wide")
 apply_minimal_style()
 
-# Initialize session state for search history
+# Initialize session state
 if "history" not in st.session_state:
     st.session_state.history = []
+if "active_query" not in st.session_state:
+    st.session_state.active_query = ""
+if "trigger_search" not in st.session_state:
+    st.session_state.trigger_search = False
+
+SAMPLE_PROMPTS = [
+    "Best lightweight open-source RAG frameworks for Python in 2026",
+    "How EV charging suitability models use Uber H3 hexagonal grids",
+    "Real-world pros and cons of FastAPI vs Flask for AI prototypes",
+]
 
 # Sidebar: History & Filters
 with st.sidebar:
@@ -15,8 +25,11 @@ with st.sidebar:
     if not st.session_state.history:
         st.caption("Your recent searches will appear here.")
     else:
-        for item in reversed(st.session_state.history[-10:]):
-            st.caption(f"• {item}")
+        for idx, item in enumerate(reversed(st.session_state.history[-10:])):
+            if st.button(item, key=f"hist_{idx}", use_container_width=True):
+                st.session_state.active_query = item
+                st.session_state.trigger_search = True
+                st.rerun()
 
     st.divider()
     st.markdown("### Filters")
@@ -29,6 +42,12 @@ with st.sidebar:
             "reddit": "Reddit / Discussions",
             "arxiv": "arXiv / Research Papers",
         }[x],
+    )
+
+    days_back = st.selectbox(
+        "Recency",
+        options=[None, 7, 30, 90],
+        format_func=lambda x: "Any time" if x is None else f"Last {x} days",
     )
 
 # Header
@@ -56,22 +75,40 @@ placeholder = (
 with st.form("search_form"):
     col1, col2 = st.columns([5, 1])
     with col1:
-        user_input = st.text_input("Query", placeholder=placeholder, label_visibility="collapsed")
+        user_input = st.text_input(
+            "Query",
+            value=st.session_state.active_query,
+            placeholder=placeholder,
+            label_visibility="collapsed",
+        )
     with col2:
         submitted = st.form_submit_button("Search", use_container_width=True)
 
-# Handle Search
+# Decide whether to run a search
+query_to_run = None
 if submitted and user_input.strip():
-    query = user_input.strip()
-    if query not in st.session_state.history:
-        st.session_state.history.append(query)
+    query_to_run = user_input.strip()
+    st.session_state.active_query = query_to_run
+elif st.session_state.trigger_search and st.session_state.active_query:
+    query_to_run = st.session_state.active_query
+    st.session_state.trigger_search = False
+
+# Results vs. Clean Empty State
+if query_to_run:
+    if query_to_run not in st.session_state.history:
+        st.session_state.history.append(query_to_run)
 
     with st.spinner("Searching semantic index and synthesizing grounded answer..."):
         try:
             if mode == "similar":
-                result = find_similar_urls(query)
+                result = find_similar_urls(query_to_run, days_back=days_back)
             else:
-                result = search_query(query, mode=mode, domain_filter=domain_filter)
+                result = search_query(
+                    query_to_run,
+                    mode=mode,
+                    domain_filter=domain_filter,
+                    days_back=days_back,
+                )
         except Exception as exc:
             st.error(f"Could not reach the search backend: {exc}")
             st.stop()
@@ -85,7 +122,7 @@ if submitted and user_input.strip():
         st.markdown(result.get("answer", "No answer returned."))
 
         # One-click Markdown export
-        export_md = f"# {query}\n\n{result.get('answer', '')}\n\n## Sources\n"
+        export_md = f"# {query_to_run}\n\n{result.get('answer', '')}\n\n## Sources\n"
         for s in result.get("sources", []):
             export_md += f"- [{s['id']}] [{s['title']}]({s['url']})\n"
         st.download_button(
@@ -99,3 +136,13 @@ if submitted and user_input.strip():
         st.subheader("Sources")
         for source in result.get("sources", []):
             render_source_card(source)
+else:
+    st.divider()
+    st.markdown("**Try a sample search**")
+    cols = st.columns(len(SAMPLE_PROMPTS))
+    for i, prompt in enumerate(SAMPLE_PROMPTS):
+        with cols[i]:
+            if st.button(prompt, key=f"sample_{i}", use_container_width=True):
+                st.session_state.active_query = prompt
+                st.session_state.trigger_search = True
+                st.rerun()
