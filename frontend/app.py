@@ -1,6 +1,12 @@
 import streamlit as st
 from api_client import find_similar_urls, search_query
-from components import apply_minimal_style, render_meta_badges, render_source_card
+from components import (
+    apply_minimal_style,
+    format_citations,
+    render_hero,
+    render_meta_badges,
+    render_source_card,
+)
 
 st.set_page_config(page_title="NeuralLens Search", page_icon="🔎", layout="wide")
 apply_minimal_style()
@@ -50,9 +56,8 @@ with st.sidebar:
         format_func=lambda x: "Any time" if x is None else f"Last {x} days",
     )
 
-# Header
-st.title("NeuralLens")
-st.caption("Semantic AI search — describe what you're looking for in plain English.")
+# Centered Hero Header
+render_hero()
 
 # Mode selector
 mode = st.radio(
@@ -64,6 +69,7 @@ mode = st.radio(
         "similar": "Find Similar URL",
     }[x],
     horizontal=True,
+    label_visibility="collapsed",
 )
 
 # Search Input Form
@@ -119,7 +125,14 @@ if query_to_run:
     left_col, right_col = st.columns([3, 2], gap="large")
     with left_col:
         st.subheader("Synthesized Answer")
-        st.markdown(result.get("answer", "No answer returned."))
+        formatted_answer = format_citations(
+            result.get("answer", "No answer returned."),
+            result.get("sources", []),
+        )
+        st.markdown(
+            f'<div class="answer-card">{formatted_answer}</div>',
+            unsafe_allow_html=True,
+        )
 
         # One-click Markdown export
         export_md = f"# {query_to_run}\n\n{result.get('answer', '')}\n\n## Sources\n"

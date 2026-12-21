@@ -40,39 +40,83 @@ def search_query(
     include_domains: Optional[List[str]] = DOMAIN_MAP.get(domain_filter)
 
     if USE_MOCK:
-        time.sleep(0.8)
-        result = {
-            "query": query,
-            "mode": mode,
-            "answer": (
-                f"Based on live semantic retrieval for **'{query}'**, the most relevant "
-                "matches focus on lightweight, community-vetted approaches [1]. "
-                "Multiple sources highlight real-world trade-offs in speed and usability [2], "
-                "while recent discussions point to newer alternatives worth exploring [3]."
-            ),
-            "sources": [
-                {
-                    "id": 1,
-                    "title": "Primary Guide & Deep Dive",
-                    "url": "https://example.com/guide",
-                    "snippet": f"Detailed breakdown covering key concepts related to {query}.",
-                },
-                {
-                    "id": 2,
-                    "title": "Community Discussion & Benchmarks",
-                    "url": "https://reddit.com/r/technology",
-                    "snippet": "Real user experiences comparing top options side by side.",
-                },
-                {
-                    "id": 3,
-                    "title": "Recent Technical Writeup (2026)",
-                    "url": "https://github.com/explore",
-                    "snippet": "Open-source implementations and updated recommendations.",
-                },
-            ],
-            "latency_ms": 840,
-            "cache_hit": False,
-        }
+        if mode == "deep":
+            time.sleep(1.5)
+            result = {
+                "query": query,
+                "mode": mode,
+                "answer": (
+                    f"### Executive Summary\n"
+                    f"A multi-source synthesis for **'{query}'** highlights three recurring patterns across recent writeups [1].\n\n"
+                    f"### Key Takeaways\n"
+                    f"- **Core approach:** Most practitioners favor lightweight, modular setups over monolithic stacks [1, 2].\n"
+                    f"- **Performance trade-offs:** Real-world benchmarks show clear gains in latency when caching and filtering are applied early [2].\n"
+                    f"- **Ecosystem direction:** Open-source tooling in 2026 emphasizes easier evaluation and transparent citations [3].\n\n"
+                    f"### Recommended Next Step\n"
+                    f"Start with the primary guide [1] for baseline architecture, then validate edge cases using the community benchmarks [2]."
+                ),
+                "sources": [
+                    {
+                        "id": 1,
+                        "title": "Primary Guide & Deep Dive",
+                        "url": "https://docs.python.org/3/",
+                        "snippet": f"Comprehensive breakdown covering architecture and concepts related to {query}.",
+                    },
+                    {
+                        "id": 2,
+                        "title": "Framework Documentation & Benchmarks",
+                        "url": "https://fastapi.tiangolo.com/",
+                        "snippet": "Performance comparisons and best practices for production prototypes.",
+                    },
+                    {
+                        "id": 3,
+                        "title": "Open-Source Implementations (2026)",
+                        "url": "https://github.com/explore",
+                        "snippet": "Community repositories and updated reference patterns.",
+                    },
+                    {
+                        "id": 4,
+                        "title": "Comparative Analysis Notes",
+                        "url": "https://arxiv.org/",
+                        "snippet": "Empirical findings evaluating trade-offs across similar methods.",
+                    },
+                ],
+                "latency_ms": 2180,
+                "cache_hit": False,
+            }
+        else:
+            time.sleep(0.6)
+            result = {
+                "query": query,
+                "mode": mode,
+                "answer": (
+                    f"For **'{query}'**, the consensus points to lightweight, community-vetted approaches [1]. "
+                    f"Most sources prioritize speed and simplicity over heavy configuration [2], "
+                    f"with active open-source examples available to get started quickly [3]."
+                ),
+                "sources": [
+                    {
+                        "id": 1,
+                        "title": "Primary Guide & Deep Dive",
+                        "url": "https://docs.python.org/3/",
+                        "snippet": f"Quick overview covering key concepts related to {query}.",
+                    },
+                    {
+                        "id": 2,
+                        "title": "Framework Documentation",
+                        "url": "https://fastapi.tiangolo.com/",
+                        "snippet": "Concise reference comparing top options.",
+                    },
+                    {
+                        "id": 3,
+                        "title": "Open-Source Implementations (2026)",
+                        "url": "https://github.com/explore",
+                        "snippet": "Updated repositories and practical examples.",
+                    },
+                ],
+                "latency_ms": 740,
+                "cache_hit": False,
+            }
         return _attach_domains(result)
 
     payload = {
