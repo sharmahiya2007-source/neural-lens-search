@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuralLens — Semantic AI Search</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%231C1917' stroke-width='2'%3E%3Ccircle cx='16' cy='16' r='10'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%231C1917'/%3E%3Cpath d='M16 2v4M16 26v4M2 16h4M26 16h4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #FAF9F6;
+      --surface: #FFFFFF;
+      --surface-muted: #F4F2EE;
+      --border: #E7E5E4;
+      --border-strong: #D6D3D1;
+      --text: #1C1917;
+      --text-muted: #57534E;
+      --text-subtle: #78716C;
+      --accent: #1C1917;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      background-color: var(--bg);
+      background-image: url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%231C1917' stroke-opacity='0.04' stroke-width='1'%3E%3Ccircle cx='60' cy='60' r='36'/%3E%3Ccircle cx='60' cy='60' r='16'/%3E%3Cpath d='M60 0v120M0 60h120'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 120px 120px;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sidebar */
+    aside {
+      width: 272px;
+      background: var(--surface-muted);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.65rem;
+      flex-shrink: 0;
+      overflow-y: auto;
+    }
+
+    .sidebar-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.65rem;
+    }
+
+    .sidebar-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-subtle);
+      margin-bottom: 0.65rem;
+    }
+
+    .sidebar-label-row .sidebar-label { margin-bottom: 0; }
+
+    .text-link-btn {
+      background: none;
+      border: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem;
+      color: var(--text-subtle);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .text-link-btn:hover { color: var(--text); }
+
+    .history-list, .pinned-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .history-empty {
+      font-size: 0.81rem;
+      color: var(--text-subtle);
+      line-height: 1.45;
+    }
+
+    .history-item {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 0.48rem 0.65rem;
+      text-align: left;
+      font-family: inherit;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: all 0.15s ease;
+    }
+
+    .history-item:hover {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    /* Pinned Research Board items */
+    .pinned-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.5rem 0.6rem;
+      transition: border-color 0.15s ease;
+    }
+
+    .pinned-item:hover { border-color: var(--border-strong); }
+
+    .pinned-link {
+      flex: 1;
+      min-width: 0;
+      text-decoration: none;
+      color: var(--text);
+      font-size: 0.79rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pinned-link:hover { text-decoration: underline; }
+
+    .pinned-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem;
+      color: var(--text-subtle);
+      display: block;
+      margin-top: 0.1rem;
+    }
+
+    .unpin-btn {
+      background: none;
+      border: none;
+      color: var(--text-subtle);
+      font-size: 0.95rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0.1rem 0.25rem;
+      border-radius: 5px;
+    }
+
+    .unpin-btn:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .sidebar-export-btn {
+      margin-top: 0.6rem;
+      width: 100%;
+      background: var(--accent);
+      color: #FAF9F6;
+      border: none;
+      border-radius: 9px;
+      padding: 0.5rem 0.75rem;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .sidebar-export-btn:hover { background: #292524; }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .filter-group label {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      display: block;
+      margin-bottom: 0.3rem;
+    }
+
+    select {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-family: inherit;
+      font-size: 0.84rem;
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+    }
+
+    select:focus { border-color: var(--accent); }
+
+    /* Main workspace */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2.5rem 2rem 4rem;
+      overflow-y: auto;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 920px;
+      transition: margin-top 0.3s ease;
+    }
+
+    body.landing .container { margin-top: 8vh; }
+
+    /* Hero & Brand Logo */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 1.75rem;
+    }
+
+    .logo-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      margin-top: 0.3rem;
+    }
+
+    .logo-mark {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-subtle);
+      margin-bottom: 0.4rem;
+    }
+
+    h1 {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: clamp(2.8rem, 5vw, 3.8rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.02;
+      color: var(--text);
+    }
+
+    h1 span {
+      font-style: italic;
+      color: var(--text-muted);
+    }
+
+    .subtitle {
+      font-size: 0.96rem;
+      color: var(--text-muted);
+      margin-top: 0.55rem;
+    }
+
+    body:not(.landing) .hero {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      margin-bottom: 1.1rem;
+    }
+
+    body:not(.landing) .hero .logo-container {
+      justify-content: flex-start;
+      margin-top: 0;
+    }
+
+    body:not(.landing) .hero .logo-mark {
+      width: 26px;
+      height: 26px;
+    }
+
+    body:not(.landing) .eyebrow,
+    body:not(.landing) .subtitle { display: none; }
+
+    body:not(.landing) h1 { font-size: 2rem; }
+
+    /* Segmented mode pills */
+    .mode-bar {
+      display: flex;
+      justify-content: center;
+      gap: 0.4rem;
+      margin-bottom: 0.95rem;
+      flex-wrap: wrap;
+    }
+
+    body:not(.landing) .mode-bar { justify-content: flex-start; }
+
+    .mode-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 0.4rem 0.9rem;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn:hover {
+      color: var(--text);
+      background: var(--surface-muted);
+    }
+
+    .mode-btn.active {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(28, 25, 23, 0.05);
+    }
+
+    /* Search box */
+    .search-form {
+      display: flex;
+      gap: 0.6rem;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 0.45rem 0.45rem 0.45rem 1.1rem;
+      box-shadow: 0 8px 28px rgba(28, 25, 23, 0.05);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .search-form:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 10px 32px rgba(28, 25, 23, 0.09);
+    }
+
+    .search-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.96rem;
+      color: var(--text);
+    }
+
+    .search-input::placeholder { color: #A8A29E; }
+
+    .search-btn {
+      background: var(--accent);
+      color: #FAF9F6;
+      border: none;
+      border-radius: 12px;
+      padding: 0.72rem 1.35rem;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .search-btn:hover {
+      background: #292524;
+      transform: translateY(-1px);
+    }
+
+    /* Sample prompts */
+    .samples { margin-top: 1.75rem; }
+
+    .samples-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-top: 0.65rem;
+    }
+
+    .sample-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.95rem 1rem;
+      text-align: left;
+      font-family: inherit;
+      font-size: 0.83rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .sample-card:hover {
+      border-color: #A8A29E;
+      color: var(--text);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(28, 25, 23, 0.05);
+    }
+
+    /* Results layout */
+    .results-section {
+      margin-top: 1.75rem;
+      display: none;
+      animation: fadeUp 0.25s ease;
+    }
+
+    .results-section.visible { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 0.45rem;
+      margin-bottom: 1.15rem;
+    }
+
+    .meta-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.22rem 0.68rem;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .section-heading {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: 1.65rem;
+      font-weight: 400;
+      margin-bottom: 0.7rem;
+    }
+
+    .answer-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem 1.7rem;
+      font-size: 0.94rem;
+      line-height: 1.72;
+      color: #292524;
+      box-shadow: 0 2px 12px rgba(28, 25, 23, 0.03);
+    }
+
+    .answer-card h3 {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: 1.35rem;
+      font-weight: 400;
+      margin: 1rem 0 0.3rem;
+      color: var(--text);
+    }
+
+    .answer-card h3:first-child { margin-top: 0; }
+    .answer-card ul { padding-left: 1.2rem; margin: 0.4rem 0 0.7rem; }
+    .answer-card li { margin-bottom: 0.35rem; }
+
+    /* Comparison table */
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    .compare-table th {
+      text-align: left;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-subtle);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 0.55rem 0.6rem;
+    }
+
+    .compare-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.65rem 0.6rem;
+      vertical-align: top;
+      line-height: 1.48;
+      color: var(--text-muted);
+    }
+
+    .compare-table td.criteria-cell {
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .cite-pill {
+      font-family: 'JetBrains Mono', monospace;
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 500;
+      color: var(--text);
+      background: var(--surface-muted);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 0.04rem 0.36rem;
+      margin: 0 0.1rem;
+      text-decoration: none;
+      vertical-align: middle;
+      transition: all 0.14s ease;
+    }
+
+    .cite-pill:hover {
+      background: var(--accent);
+      color: #FAF9F6;
+      border-color: var(--accent);
+    }
+
+    /* Follow-up chips */
+    .followups { margin-top: 1.15rem; }
+
+    .followups-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      color: var(--text-subtle);
+      margin-bottom: 0.5rem;
+    }
+
+    .followups-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .followup-chip {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 0.42rem 0.85rem;
+      font-family: inherit;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .followup-chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--surface-muted);
+      transform: translateY(-1px);
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-top: 0.95rem;
+    }
+
+    .export-btn {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0.52rem 0.95rem;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .export-btn:hover {
+      color: var(--text);
+      border-color: var(--text);
+    }
+
+    .visual-btn {
+      background: var(--accent);
+      color: #FAF9F6;
+      border-color: var(--accent);
+    }
+
+    .visual-btn:hover {
+      background: #292524;
+      color: #FAF9F6;
+    }
+
+    /* Visual Summary Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(28, 25, 23, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      max-width: 780px;
+      width: 100%;
+      padding: 1.25rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.9rem;
+    }
+
+    .modal-title {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: 1.45rem;
+      font-weight: 400;
+    }
+
+    .modal-canvas {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .sources-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .source-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.95rem 1.05rem;
+      color: inherit;
+      transition: all 0.18s ease;
+    }
+
+    .source-card:hover {
+      border-color: #A8A29E;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(28, 25, 23, 0.05);
+    }
+
+    .source-card.highlighted {
+      border-color: var(--accent);
+      background: #FFFEFC;
+      transform: translateY(-2px);
+      box-shadow: 0 0 0 2px rgba(28, 25, 23, 0.12), 0 8px 20px rgba(28, 25, 23, 0.08);
+    }
+
+    .source-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .source-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .source-favicon { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+    .source-domain {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.69rem;
+      color: var(--text-subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pin-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      padding: 0.2rem 0.52rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-muted);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.14s ease;
+    }
+
+    .pin-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .pin-btn.pinned {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FAF9F6;
+    }
+
+    .source-title-link {
+      font-size: 0.9rem;
+      font-weight: 600;
+      line-height: 1.38;
+      color: var(--text);
+      text-decoration: none;
+      display: block;
+      margin-bottom: 0.3rem;
+    }
+
+    .source-title-link:hover { text-decoration: underline; }
+
+    .source-snippet {
+      font-size: 0.81rem;
+      line-height: 1.48;
+      color: var(--text-muted);
+    }
+
+    .loading {
+      text-align: center;
+      padding: 2.5rem 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-subtle);
+    }
+
+    @media (max-width: 900px) {
+      aside { display: none; }
+      .samples-grid, .results-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="landing">
+  <aside>
+    <div>
+      <div class="sidebar-label-row">
+        <div class="sidebar-label">Pinned Board (<span id="pinnedCount">0</span>)</div>
+        <button class="text-link-btn" id="clearPinsBtn" style="display:none;">Clear</button>
+      </div>
+      <div class="pinned-list" id="pinnedList">
+        <div class="history-empty">Pin sources from any search to build a research brief.</div>
+      </div>
+      <button class="sidebar-export-btn" id="exportPinnedBtn" style="display:none;">
+        Export Pinned Brief (.md)
+      </button>
+    </div>
+
+    <div>
+      <div class="sidebar-label">Search History</div>
+      <div class="history-list" id="historyList">
+        <div class="history-empty">Your recent searches will appear here.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sidebar-label">Filters</div>
+      <div class="filter-group">
+        <div>
+          <label for="domainFilter">Source focus</label>
+          <select id="domainFilter">
+            <option value="all">All Web</option>
+            <option value="github">GitHub / Code</option>
+            <option value="reddit">Reddit / Discussions</option>
+            <option value="arxiv">arXiv / Research Papers</option>
+          </select>
+        </div>
+        <div>
+          <label for="recencyFilter">Recency</label>
+          <select id="recencyFilter">
+            <option value="">Any time</option>
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="container">
+      <div class="hero">
+        <div>
+          <div class="eyebrow">Neural Search Engine · v1.0</div>
+          <div class="logo-container">
+            <svg class="logo-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#1C1917" stroke-width="2.2">
+              <circle cx="16" cy="16" r="11" />
+              <circle cx="16" cy="16" r="4.5" fill="#1C1917" />
+              <path d="M16 1.5v3.5M16 27v3.5M1.5 16h3.5M27 16h3.5" stroke-linecap="round" />
+            </svg>
+            <h1>Neural<span>Lens</span></h1>
+          </div>
+          <p class="subtitle">Ask in plain English. Get grounded answers with verified sources.</p>
+        </div>
+      </div>
+
+      <div class="mode-bar" id="modeBar">
+        <button class="mode-btn active" data-mode="quick">Ask Anything (Quick)</button>
+        <button class="mode-btn" data-mode="deep">Deep Research</button>
+        <button class="mode-btn" data-mode="compare">Compare Options</button>
+        <button class="mode-btn" data-mode="similar">Find Similar URL</button>
+      </div>
+
+      <form class="search-form" id="searchForm">
+        <input
+          id="queryInput"
+          class="search-input"
+          type="text"
+          placeholder="Ask anything or describe a vague idea..."
+          autocomplete="off"
+        />
+        <button class="search-btn" type="submit">Search</button>
+      </form>
+
+      <div class="samples" id="samplesSection">
+        <div class="sidebar-label">Try a sample search</div>
+        <div class="samples-grid" id="samplesGrid"></div>
+      </div>
+
+      <div class="loading" id="loadingState" style="display:none;">
+        Searching semantic index &amp; synthesizing answer...
+      </div>
+
+      <section class="results-section" id="resultsSection">
+        <div class="meta-row" id="metaRow"></div>
+        <div class="results-grid">
+          <div>
+            <h2 class="section-heading">Synthesized Answer</h2>
+            <div class="answer-card" id="answerCard"></div>
+
+            <div class="followups" id="followupsSection">
+              <div class="followups-label">Explore further</div>
+              <div class="followups-list" id="followupsList"></div>
+            </div>
+
+            <div class="action-row">
+              <button class="export-btn" id="exportBtn">Download Brief (.md)</button>
+              <button class="export-btn visual-btn" id="visualSummaryBtn">Generate Visual Summary</button>
+            </div>
+          </div>
+          <div>
+            <h2 class="section-heading">Sources</h2>
+            <div class="sources-list" id="sourcesList"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="visualModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Visual Summary Infographic</div>
+        <button class="text-link-btn" id="closeModalBtn">Close</button>
+      </div>
+      <canvas class="modal-canvas" id="summaryCanvas" width="1200" height="675"></canvas>
+      <div class="action-row" style="justify-content:flex-end;">
+        <button class="export-btn visual-btn" id="downloadPngBtn">Download PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = "http://127.0.0.1:8000";
+    const USE_MOCK = true; // Flip to false when Hiya's FastAPI server is running
+    const PIN_STORAGE_KEY = "neurallens_pinned_sources";
+
+    const DOMAIN_MAP = {
+      all: null,
+      github: ["github.com"],
+      reddit: ["reddit.com"],
+      arxiv: ["arxiv.org"],
+    };
+
+    const SAMPLE_PROMPTS = [
+      "FastAPI vs Flask for AI prototypes in 2026",
+      "Best lightweight open-source RAG frameworks for Python",
+      "How EV charging suitability models use Uber H3 hexagonal grids",
+    ];
+
+    let activeMode = "quick";
+    let searchHistory = [];
+    let lastResult = null;
+    let pinnedSources = loadPinned();
+
+    const queryInput = document.getElementById("queryInput");
+    const samplesGrid = document.getElementById("samplesGrid");
+    const samplesSection = document.getElementById("samplesSection");
+    const loadingState = document.getElementById("loadingState");
+    const resultsSection = document.getElementById("resultsSection");
+    const answerCard = document.getElementById("answerCard");
+
+    function loadPinned() {
+      try {
+        return JSON.parse(localStorage.getItem(PIN_STORAGE_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function savePinned() {
+      localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(pinnedSources));
+    }
+
+    function isPinned(url) {
+      return pinnedSources.some((item) => item.url === url);
+    }
+
+    function togglePin(source, query) {
+      if (isPinned(source.url)) {
+        pinnedSources = pinnedSources.filter((item) => item.url !== source.url);
+      } else {
+        pinnedSources.push({
+          title: source.title,
+          url: source.url,
+          snippet: source.snippet || "",
+          domain: extractDomain(source.url),
+          query,
+        });
+      }
+      savePinned();
+      renderPinnedBoard();
+      syncPinButtons();
+    }
+
+    function syncPinButtons() {
+      document.querySelectorAll(".pin-btn").forEach((btn) => {
+        const pinned = isPinned(btn.dataset.url);
+        btn.classList.toggle("pinned", pinned);
+        btn.textContent = pinned ? "Pinned" : "Pin";
+      });
+    }
+
+    function renderPinnedBoard() {
+      const listEl = document.getElementById("pinnedList");
+      const countEl = document.getElementById("pinnedCount");
+      const clearBtn = document.getElementById("clearPinsBtn");
+      const exportBtn = document.getElementById("exportPinnedBtn");
+
+      countEl.textContent = pinnedSources.length;
+
+      if (!pinnedSources.length) {
+        listEl.innerHTML = `<div class="history-empty">Pin sources from any search to build a research brief.</div>`;
+        clearBtn.style.display = "none";
+        exportBtn.style.display = "none";
+        return;
+      }
+
+      clearBtn.style.display = "inline-block";
+      exportBtn.style.display = "block";
+      listEl.innerHTML = "";
+
+      pinnedSources.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "pinned-item";
+        row.innerHTML = `
+          <a class="pinned-link" href="${item.url}" target="_blank" rel="noopener" title="${item.title}">
+            ${item.title}
+            <span class="pinned-meta">${item.domain}</span>
+          </a>
+          <button class="unpin-btn" title="Remove">&times;</button>
+        `;
+        row.querySelector(".unpin-btn").addEventListener("click", () => {
+          pinnedSources = pinnedSources.filter((p) => p.url !== item.url);
+          savePinned();
+          renderPinnedBoard();
+          syncPinButtons();
+        });
+        listEl.appendChild(row);
+      });
+    }
+
+    document.getElementById("clearPinsBtn").addEventListener("click", () => {
+      pinnedSources = [];
+      savePinned();
+      renderPinnedBoard();
+      syncPinButtons();
+    });
+
+    document.getElementById("exportPinnedBtn").addEventListener("click", () => {
+      if (!pinnedSources.length) return;
+      let md = `# NeuralLens Research Board\n\nSaved ${pinnedSources.length} source(s):\n\n`;
+      pinnedSources.forEach((item, idx) => {
+        md += `### ${idx + 1}. [${item.title}](${item.url})\n`;
+        md += `- **Domain:** ${item.domain}\n`;
+        if (item.query) md += `- **From query:** ${item.query}\n`;
+        if (item.snippet) md += `- **Notes:** ${item.snippet}\n`;
+        md += `\n`;
+      });
+      const blob = new Blob([md], { type: "text/markdown" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "neurallens_research_board.md";
+      a.click();
+    });
+
+    // Render sample prompts
+    SAMPLE_PROMPTS.forEach((prompt) => {
+      const btn = document.createElement("button");
+      btn.className = "sample-card";
+      btn.textContent = prompt;
+      btn.onclick = () => {
+        queryInput.value = prompt;
+        runSearch(prompt);
+      };
+      samplesGrid.appendChild(btn);
+    });
+
+    // Mode switching
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeMode = btn.dataset.mode;
+        if (activeMode === "similar") {
+          queryInput.placeholder = "Paste a URL (e.g., https://github.com/fastapi/fastapi)...";
+        } else if (activeMode === "compare") {
+          queryInput.placeholder = "Compare two options (e.g., FastAPI vs Flask)...";
+        } else {
+          queryInput.placeholder = "Ask anything or describe a vague idea...";
+        }
+      });
+    });
+
+    document.getElementById("searchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = queryInput.value.trim();
+      if (q) runSearch(q);
+    });
+
+    function extractDomain(url) {
+      try {
+        return new URL(url).hostname.replace("www.", "");
+      } catch {
+        return "web";
+      }
+    }
+
+    function formatCitations(text, sources) {
+      const urlMap = {};
+      sources.forEach((s) => (urlMap[String(s.id)] = s.url));
+      return text.replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (_, group) =>
+        group
+          .split(",")
+          .map((n) => {
+            const id = n.trim();
+            const href = urlMap[id] || "#";
+            return `<a class="cite-pill" data-source-id="${id}" href="${href}" target="_blank" rel="noopener">${id}</a>`;
+          })
+          .join("")
+      );
+    }
+
+    function bindCitationHover() {
+      answerCard.querySelectorAll(".cite-pill").forEach((pill) => {
+        const id = pill.dataset.sourceId;
+        pill.addEventListener("mouseenter", () => {
+          const card = document.getElementById(`source-card-${id}`);
+          if (card) {
+            card.classList.add("highlighted");
+            card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        });
+        pill.addEventListener("mouseleave", () => {
+          const card = document.getElementById(`source-card-${id}`);
+          if (card) card.classList.remove("highlighted");
+        });
+      });
+    }
+
+    function buildFollowups(query, backendFollowups) {
+      if (Array.isArray(backendFollowups) && backendFollowups.length) {
+        return backendFollowups;
+      }
+      const topic = query.length > 42 ? query.slice(0, 42).trim() + "…" : query;
+      return [
+        `Compare trade-offs for ${topic}`,
+        `Key limitations & edge cases of ${topic}`,
+        `Best GitHub examples for ${topic}`,
+      ];
+    }
+
+    function renderFollowups(chips) {
+      const list = document.getElementById("followupsList");
+      list.innerHTML = "";
+      chips.forEach((text) => {
+        const btn = document.createElement("button");
+        btn.className = "followup-chip";
+        btn.textContent = text;
+        btn.onclick = () => {
+          queryInput.value = text;
+          runSearch(text);
+        };
+        list.appendChild(btn);
+      });
+    }
+
+    function renderHistory() {
+      const el = document.getElementById("historyList");
+      if (!searchHistory.length) return;
+      el.innerHTML = "";
+      [...searchHistory].reverse().slice(0, 10).forEach((item) => {
+        const btn = document.createElement("button");
+        btn.className = "history-item";
+        btn.textContent = item;
+        btn.onclick = () => {
+          queryInput.value = item;
+          runSearch(item);
+        };
+        el.appendChild(btn);
+      });
+    }
+
+    function renderComparisonMatrix(query) {
+      const parts = query.split(/\s+vs\.?\s+/i);
+      const optA = (parts[0] || "Option A").trim();
+      const optB = (parts[1] || "Option B").trim();
+      return `
+        <h3>Side-by-Side Comparison</h3>
+        <p>Key trade-offs synthesized for <strong>"${query}"</strong> across documentation and benchmarks [1, 2].</p>
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Criteria</th>
+              <th>${optA}</th>
+              <th>${optB}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="criteria-cell">Core Architecture</td>
+              <td>Asynchronous, ASGI-native, modern type-hint driven [1]</td>
+              <td>Synchronous, WSGI-native, lightweight micro-kernel [2]</td>
+            </tr>
+            <tr>
+              <td class="criteria-cell">Performance</td>
+              <td>Ultra-fast (Uvicorn event-loop) for concurrent APIs [1]</td>
+              <td>Fast for simple routes; slower under heavy concurrency [2]</td>
+            </tr>
+            <tr>
+              <td class="criteria-cell">Best Fit</td>
+              <td>Production AI APIs, auto-generated OpenAPI docs [1]</td>
+              <td>Minimal prototypes, traditional server-rendered apps [2]</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function fetchMock(query, mode) {
+      await new Promise((r) => setTimeout(r, mode === "deep" ? 850 : 450));
+      if (mode === "compare") {
+        return {
+          query,
+          mode,
+          latency_ms: 1120,
+          cache_hit: false,
+          answer_html: renderComparisonMatrix(query),
+          answer_md: `Side-by-side comparison generated for "${query}" evaluating core architecture, performance under concurrency, and best-fit scenarios.`,
+          sources: [
+            { id: 1, title: "Primary Architecture & Benchmarks", url: "https://fastapi.tiangolo.com/", snippet: `Detailed architecture and async performance breakdown relevant to ${query}.` },
+            { id: 2, title: "Alternative Framework Guide", url: "https://flask.palletsprojects.com/", snippet: "Micro-framework design philosophy, ecosystem extensions, and trade-offs." },
+            { id: 3, title: "Community Production Notes", url: "https://github.com/explore", snippet: "Real-world developer feedback comparing deployment and maintenance." },
+          ],
+          followups: [
+            "Which one scales better for AI backends?",
+            "Show deployment examples on GitHub",
+            "Compare learning curve for beginners",
+          ],
+        };
+      }
+      if (mode === "deep") {
+        return {
+          query,
+          mode,
+          latency_ms: 2180,
+          cache_hit: false,
+          answer_html: `
+            <h3>Executive Summary</h3>
+            <p>A multi-source synthesis for <strong>"${query}"</strong> highlights three recurring patterns across recent writeups [1].</p>
+            <h3>Key Takeaways</h3>
+            <ul>
+              <li><strong>Core approach:</strong> Most practitioners favor lightweight, modular setups over monolithic stacks [1, 2].</li>
+              <li><strong>Performance trade-offs:</strong> Real-world benchmarks show clear gains in latency when caching and filtering are applied early [2].</li>
+              <li><strong>Ecosystem direction:</strong> Open-source tooling emphasizes easier evaluation and transparent citations [3].</li>
+            </ul>
+            <h3>Recommended Next Step</h3>
+            <p>Start with the primary guide [1] for baseline architecture, then validate edge cases using the community benchmarks [2].</p>
+          `,
+          answer_md: `A multi-source synthesis for "${query}" highlights three recurring patterns: practitioners favor lightweight modular setups, early caching and filtering yield clear latency gains, and open-source tooling emphasizes transparent citations.`,
+          sources: [
+            { id: 1, title: "Primary Guide & Deep Dive", url: "https://docs.python.org/3/", snippet: `Comprehensive breakdown covering architecture and concepts related to ${query}.` },
+            { id: 2, title: "Framework Documentation & Benchmarks", url: "https://fastapi.tiangolo.com/", snippet: "Performance comparisons and best practices for production prototypes." },
+            { id: 3, title: "Open-Source Implementations", url: "https://github.com/explore", snippet: "Community repositories and updated reference patterns." },
+            { id: 4, title: "Comparative Analysis Notes", url: "https://arxiv.org/", snippet: "Empirical findings evaluating trade-offs across similar methods." },
+          ],
+          followups: [
+            "Show production benchmarks & latency data",
+            "What are the most common pitfalls to avoid?",
+            "Find open-source starter repos on GitHub",
+          ],
+        };
+      }
+      return {
+        query,
+        mode,
+        latency_ms: 740,
+        cache_hit: false,
+        answer_html: `<p>For <strong>"${query}"</strong>, the consensus points to lightweight, community-vetted approaches [1]. Most sources prioritize speed and simplicity over heavy configuration [2], with active open-source examples available to get started quickly [3].</p>`,
+        answer_md: `For "${query}", the consensus points to lightweight, community-vetted approaches [1]. Most sources prioritize speed and simplicity over heavy configuration [2], with active open-source examples available to get started quickly [3].`,
+        sources: [
+          { id: 1, title: "Primary Guide & Deep Dive", url: "https://docs.python.org/3/", snippet: `Quick overview covering key concepts related to ${query}.` },
+          { id: 2, title: "Framework Documentation", url: "https://fastapi.tiangolo.com/", snippet: "Concise reference comparing top options." },
+          { id: 3, title: "Open-Source Implementations", url: "https://github.com/explore", snippet: "Updated repositories and practical examples." },
+        ],
+        followups: [
+          "Explain this in deeper technical detail",
+          "Compare top alternatives side by side",
+          "Latest discussions on Reddit & GitHub",
+        ],
+      };
+    }
+
+    async function runSearch(query) {
+      if (!searchHistory.includes(query)) {
+        searchHistory.push(query);
+        renderHistory();
+      }
+
+      document.body.classList.remove("landing");
+      samplesSection.style.display = "none";
+      resultsSection.classList.remove("visible");
+      loadingState.style.display = "block";
+
+      const domainKey = document.getElementById("domainFilter").value;
+      const daysVal = document.getElementById("recencyFilter").value;
+
+      let data;
+      try {
+        if (USE_MOCK) {
+          data = await fetchMock(query, activeMode);
+        } else {
+          const res = await fetch(`${API_BASE_URL}/search`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              query,
+              mode: activeMode,
+              include_domains: DOMAIN_MAP[domainKey] || null,
+              days_back: daysVal ? Number(daysVal) : null,
+            }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const raw = await res.json();
+          data = {
+            ...raw,
+            answer_html: `<p>${(raw.answer || "").replace(/\n/g, "<br>")}</p>`,
+            answer_md: raw.answer || "",
+          };
+        }
+      } catch (err) {
+        loadingState.style.display = "none";
+        alert(`Could not reach backend: ${err.message}`);
+        return;
+      }
+
+      lastResult = { query, ...data };
+      loadingState.style.display = "none";
+
+      // Meta badges
+      document.getElementById("metaRow").innerHTML = `
+        <span class="meta-pill">${data.mode.toUpperCase()}</span>
+        <span class="meta-pill">${data.latency_ms} ms</span>
+        <span class="meta-pill">${data.cache_hit ? "CACHE HIT" : "LIVE FETCH"}</span>
+      `;
+
+      // Answer with clickable + hover-linked citation pills
+      answerCard.innerHTML = formatCitations(data.answer_html, data.sources);
+      bindCitationHover();
+
+      // Follow-up chips
+      renderFollowups(buildFollowups(query, data.followups));
+
+      // Source cards with favicons, hover IDs, and Pin buttons
+      const listEl = document.getElementById("sourcesList");
+      listEl.innerHTML = "";
+      data.sources.forEach((s) => {
+        const domain = extractDomain(s.url);
+        const pinned = isPinned(s.url);
+        const card = document.createElement("div");
+        card.className = "source-card";
+        card.id = `source-card-${s.id}`;
+        card.innerHTML = `
+          <div class="source-header">
+            <div class="source-meta">
+              <img class="source-favicon" src="https://www.google.com/s2/favicons?domain=${domain}&sz=32" alt="">
+              <span class="source-domain">${domain} · #${s.id}</span>
+            </div>
+            <button class="pin-btn ${pinned ? "pinned" : ""}" data-url="${s.url}" type="button">
+              ${pinned ? "Pinned" : "Pin"}
+            </button>
+          </div>
+          <a class="source-title-link" href="${s.url}" target="_blank" rel="noopener">${s.title}</a>
+          <div class="source-snippet">${s.snippet}</div>
+        `;
+        card.querySelector(".pin-btn").addEventListener("click", () => togglePin(s, query));
+        listEl.appendChild(card);
+      });
+
+      resultsSection.classList.add("visible");
+    }
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      if (!lastResult) return;
+      let md = `# ${lastResult.query}\n\n${lastResult.answer_md}\n\n## Sources\n`;
+      lastResult.sources.forEach((s) => {
+        md += `- [${s.id}] [${s.title}](${s.url})\n`;
+      });
+      const blob = new Blob([md], { type: "text/markdown" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "research_brief.md";
+      a.click();
+    });
+
+    // Visual Summary Infographic Generator (Editorial Diagram Edition)
+    const visualModal = document.getElementById("visualModal");
+    const summaryCanvas = document.getElementById("summaryCanvas");
+
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+      const words = text.split(" ");
+      let line = "";
+      let lines = 0;
+      for (let i = 0; i < words.length; i++) {
+        const test = line + words[i] + " ";
+        if (ctx.measureText(test).width > maxWidth && i > 0) {
+          ctx.fillText(line.trim(), x, y);
+          line = words[i] + " ";
+          y += lineHeight;
+          lines++;
+          if (maxLines && lines >= maxLines - 1) break;
+        } else {
+          line = test;
+        }
+      }
+      if (line.trim()) ctx.fillText(line.trim(), x, y);
+      return y + lineHeight;
+    }
+
+    function extractTakeaways(result) {
+      const temp = document.createElement("div");
+      temp.innerHTML = result.answer_html || "";
+
+      const listItems = Array.from(temp.querySelectorAll("li")).map((el) => el.textContent.trim());
+      if (listItems.length >= 2) {
+        return listItems.slice(0, 3).map((raw, i) => {
+          const parts = raw.split(":");
+          return {
+            num: `0${i + 1}`,
+            title: parts.length > 1 ? parts[0].trim() : `Key Insight ${i + 1}`,
+            body: (parts.length > 1 ? parts.slice(1).join(":") : raw).replace(/\[\d+(?:,\s*\d+)*\]/g, "").trim(),
+          };
+        });
+      }
+
+      const rows = Array.from(temp.querySelectorAll("tbody tr")).map((tr) => {
+        const tds = Array.from(tr.querySelectorAll("td")).map((td) => td.textContent.trim());
+        return {
+          title: tds[0] || "Comparison",
+          body: tds.slice(1).join(" · ").replace(/\[\d+(?:,\s*\d+)*\]/g, "").trim(),
+        };
+      });
+      if (rows.length >= 2) {
+        return rows.slice(0, 3).map((r, i) => ({ num: `0${i + 1}`, ...r }));
+      }
+
+      const sentences = (result.answer_md || "")
+        .replace(/[#*`]/g, "")
+        .replace(/\[\d+(?:,\s*\d+)*\]/g, "")
+        .split(/(?<=[.!?])\s+/)
+        .filter((s) => s.trim().length > 15);
+
+      const fallbackTitles = ["Core Consensus", "Key Finding", "Recommended Next"];
+      return [0, 1, 2].map((i) => ({
+        num: `0${i + 1}`,
+        title: fallbackTitles[i],
+        body: sentences[i] || `Backed by ${result.sources.length} verified sources retrieved via semantic search.`,
+      }));
+    }
+
+    function drawVectorIcon(ctx, type, cx, cy) {
+      ctx.save();
+      ctx.strokeStyle = "#1C1917";
+      ctx.fillStyle = "#1C1917";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (type === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy - 3, 9, Math.PI * 0.75, Math.PI * 0.25, false);
+        ctx.lineTo(cx + 4, cy + 8);
+        ctx.lineTo(cx - 4, cy + 8);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - 3, cy + 12); ctx.lineTo(cx + 3, cy + 12); ctx.stroke();
+      } else if (type === 1) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, cy + 10); ctx.lineTo(cx + 10, cy + 10);
+        ctx.moveTo(cx - 6, cy + 10); ctx.lineTo(cx - 6, cy + 1);
+        ctx.moveTo(cx, cy + 10); ctx.lineTo(cx, cy - 7);
+        ctx.moveTo(cx + 6, cy + 10); ctx.lineTo(cx + 6, cy - 2);
+        ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - 3, cy + 3); ctx.lineTo(cx + 5, cy - 5);
+        ctx.lineTo(cx + 2, cy + 2); ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    document.getElementById("visualSummaryBtn").addEventListener("click", () => {
+      if (!lastResult) return;
+      const ctx = summaryCanvas.getContext("2d");
+      const W = 1200, H = 675;
+
+      // Background canvas + architectural grid
+      ctx.fillStyle = "#FAF9F6";
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "rgba(28, 25, 23, 0.045)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 60) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 60) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // Main editorial frame
+      ctx.fillStyle = "#FFFFFF";
+      ctx.strokeStyle = "#E7E5E4";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(40, 40, W - 80, H - 80, 22); ctx.fill(); ctx.stroke();
+
+      // Top header: Logo + Meta pill
+      ctx.strokeStyle = "#1C1917";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(96, 94, 13, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#1C1917";
+      ctx.beginPath(); ctx.arc(96, 94, 5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.font = "600 18px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillStyle = "#1C1917";
+      ctx.fillText("NeuralLens · Research Infographic", 122, 100);
+
+      const meta = `${lastResult.mode.toUpperCase()}  ·  ${lastResult.sources.length} SOURCES  ·  ${lastResult.latency_ms} ms`;
+      ctx.font = "500 13px 'JetBrains Mono', monospace";
+      const mw = ctx.measureText(meta).width + 26;
+      ctx.fillStyle = "#F4F2EE";
+      ctx.strokeStyle = "#E7E5E4";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(W - 84 - mw, 77, mw, 32, 16); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#57534E";
+      ctx.fillText(meta, W - 84 - mw + 13, 98);
+
+      // Query headline
+      ctx.font = "400 38px Georgia, serif";
+      ctx.fillStyle = "#1C1917";
+      wrapCanvasText(ctx, lastResult.query, 84, 166, W - 168, 46, 2);
+
+      // Subtle divider
+      ctx.strokeStyle = "#E7E5E4";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(84, 232); ctx.lineTo(W - 84, 232); ctx.stroke();
+
+      // Three-column visual infographic cards with connector line
+      const takeaways = extractTakeaways(lastResult);
+      const cardW = 318, cardH = 260, gap = 39;
+      const startX = 84, cardY = 268;
+
+      ctx.strokeStyle = "#D6D3D1";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(startX + cardW / 2, cardY + 34);
+      ctx.lineTo(startX + 2 * (cardW + gap) + cardW / 2, cardY + 34);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      takeaways.forEach((item, i) => {
+        const cx = startX + i * (cardW + gap);
+
+        ctx.fillStyle = "#FAF9F6";
+        ctx.strokeStyle = "#E7E5E4";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(cx, cardY, cardW, cardH, 16); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.strokeStyle = "#D6D3D1";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cx + 42, cardY + 42, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawVectorIcon(ctx, i, cx + 42, cardY + 42);
+
+        ctx.font = "600 12px 'JetBrains Mono', monospace";
+        ctx.fillStyle = "#78716C";
+        ctx.fillText(`STEP ${item.num}`, cx + cardW - 76, cardY + 47);
+
+        ctx.font = "600 19px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillStyle = "#1C1917";
+        const nextY = wrapCanvasText(ctx, item.title, cx + 22, cardY + 102, cardW - 44, 24, 2);
+
+        ctx.font = "400 15px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillStyle = "#57534E";
+        wrapCanvasText(ctx, item.body, cx + 22, nextY + 10, cardW - 44, 22, 5);
+      });
+
+      // Footer: Verified source pills
+      ctx.font = "600 12px 'JetBrains Mono', monospace";
+      ctx.fillStyle = "#78716C";
+      ctx.fillText("VERIFIED SOURCES", 84, H - 96);
+
+      let px = 228;
+      lastResult.sources.slice(0, 4).forEach((s) => {
+        const label = `[${s.id}] ${extractDomain(s.url)}`;
+        ctx.font = "500 12px 'JetBrains Mono', monospace";
+        const tw = ctx.measureText(label).width + 24;
+        if (px + tw > W - 84) return;
+        ctx.fillStyle = "#F4F2EE";
+        ctx.strokeStyle = "#D6D3D1";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(px, H - 116, tw, 30, 15); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#1C1917";
+        ctx.fillText(label, px + 12, H - 97);
+        px += tw + 10;
+      });
+
+      visualModal.classList.add("open");
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      visualModal.classList.remove("open");
+    });
+
+    document.getElementById("downloadPngBtn").addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.href = summaryCanvas.toDataURL("image/png");
+      a.download = "neurallens_infographic.png";
+      a.click();
+    });
+
+    // Load saved Research Board on page open
+    renderPinnedBoard();
+  </script>
+</body>
+</html>
