@@ -19,7 +19,7 @@ def health_check():
     return {"status": "ok"}
 
 
-@app.get("/search")
+@app.post("/search")
 def search(q: str = Query(..., min_length=1), num_results: int = 5):
     results = run_exa_search(query=q, num_results=num_results)
     return {"query": q, "results": results}
