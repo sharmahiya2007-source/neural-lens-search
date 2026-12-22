@@ -901,7 +901,7 @@
 
   <script>
     const API_BASE_URL = "http://127.0.0.1:8000";
-    const USE_MOCK = true; // Flip to false when Hiya's FastAPI server is running
+    const USE_MOCK = false; // Flip to false when Hiya's FastAPI server is running
     const PIN_STORAGE_KEY = "neurallens_pinned_sources";
 
     const DOMAIN_MAP = {
@@ -1279,23 +1279,51 @@
         if (USE_MOCK) {
           data = await fetchMock(query, activeMode);
         } else {
-          const res = await fetch(`${API_BASE_URL}/search`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              query,
-              mode: activeMode,
-              include_domains: DOMAIN_MAP[domainKey] || null,
-              days_back: daysVal ? Number(daysVal) : null,
-            }),
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const raw = await res.json();
-          data = {
-            ...raw,
-            answer_html: `<p>${(raw.answer || "").replace(/\n/g, "<br>")}</p>`,
-            answer_md: raw.answer || "",
-          };
+          const params = new URLSearchParams({
+  q: query,
+  mode: activeMode,
+});
+const t0 = performance.now();
+        const res = await fetch(`${API_BASE_URL}/search?${params.toString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+        console.log("API response:", raw);
+
+        const cleanText = (str = "") =>
+          str
+            .replace(/^#{1,6}\s*/gm, "")
+            .replace(/#{1,6}\s*/g, "")
+            .replace(/\*\*/g, "")
+            .replace(/\s*\.\.\.\s*/g, " ")
+            .trim();
+
+        const sources = (Array.isArray(raw)
+          ? raw
+          : (raw.sources || raw.results || raw.items || raw.data || [])
+        ).map((s, idx) => ({
+          id: s.id ?? idx + 1,
+          title: cleanText(s.title || s.url),
+          url: s.url,
+          snippet: cleanText(s.snippet || s.text || ""),
+        }));
+
+        const answerText = raw.answer
+          ? cleanText(raw.answer)
+          : sources.map((s) => `${s.snippet || s.title} [${s.id}]`).join("\n\n");
+
+        data = {
+          mode: activeMode,
+          latency_ms: raw.latency_ms ?? Math.round(performance.now() - t0),
+          answer_html: `<p>${answerText.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`,
+          answer_md: answerText,
+          sources: sources.map((s, idx) => ({
+            id: s.id ?? idx + 1,
+            title: s.title || s.url,
+            url: s.url,
+            snippet: s.snippet || s.text || "",
+          })),
+          follow_ups: raw.follow_ups || [],
+        };
         }
       } catch (err) {
         loadingState.style.display = "none";
