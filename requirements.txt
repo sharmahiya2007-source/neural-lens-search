@@ -4,5 +4,4 @@ fastapi
 uvicorn
 pydantic
 python-dotenv
-streamlit
 httpx
