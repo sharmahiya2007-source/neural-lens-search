@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import os
 from typing import List
 from dotenv import load_dotenv
@@ -12,6 +13,11 @@ client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 MODEL_NAME = "gemini-3.5-flash-lite"
 
 
+def _date_context() -> tuple[str, str]:
+    now = datetime.now(timezone.utc)
+    return now.strftime("%B %d, %Y"), now.strftime("%B %Y")
+
+
 class QueryPlan(BaseModel):
     original_query: str = Field(description="The user's original question.")
     sub_queries: List[str] = Field(
@@ -22,11 +28,17 @@ class QueryPlan(BaseModel):
 
 
 def decompose_query(user_query: str) -> QueryPlan:
-    """Split a complex user question into 2-3 focused search sub-queries using Gemini."""
+    """Split a complex user question into 2-3 date-aware search sub-queries using Gemini."""
+    today_str, month_year = _date_context()
+
     prompt = (
+        f"Today's date is {today_str}.\n"
         "Break the user's question into 2 to 3 short, specific web search queries "
         "that work well for semantic search. If the question is already simple, "
-        "return 1 or 2 focused queries.\n\n"
+        "return 1 or 2 focused queries.\n"
+        f"Rules: If the question asks about recent events, news, releases, or current "
+        f"status, include {month_year} or the current year in the relevant sub-queries "
+        "rather than relying only on metadata filters.\n\n"
         f"User question: {user_query}"
     )
 

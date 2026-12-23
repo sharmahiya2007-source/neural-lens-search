@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import os
 from typing import List, Optional
 from dotenv import load_dotenv
@@ -9,10 +10,25 @@ load_dotenv()
 exa = Exa(api_key=os.getenv("EXA_API_KEY"))
 
 
+def _get_start_date(recency: Optional[str]) -> Optional[str]:
+    if not recency or recency.lower() in {"any", "all", "none"}:
+        return None
+    now = datetime.now(timezone.utc)
+    deltas = {
+        "day": timedelta(days=1),
+        "week": timedelta(days=7),
+        "month": timedelta(days=30),
+        "year": timedelta(days=365),
+    }
+    delta = deltas.get(recency.lower())
+    return (now - delta).isoformat() if delta else None
+
+
 def run_exa_search(
     query: str,
     num_results: int = 5,
     include_domains: Optional[List[str]] = None,
+    recency: Optional[str] = None,
 ) -> List[SourceItem]:
     """Run an Exa semantic search and return numbered SourceItem records."""
     search_kwargs = {
@@ -23,6 +39,10 @@ def run_exa_search(
 
     if include_domains:
         search_kwargs["include_domains"] = include_domains
+
+    start_date = _get_start_date(recency)
+    if start_date:
+        search_kwargs["start_published_date"] = start_date
 
     response = exa.search(query, **search_kwargs)
 
@@ -49,9 +69,9 @@ def run_exa_search(
 
 
 if __name__ == "__main__":
-    test_query = "lightweight Linux distros for old laptops"
-    print(f"Searching for: {test_query}\n")
-    results = run_exa_search(test_query, num_results=3)
+    test_query = "latest AI agent news"
+    print(f"Searching for: {test_query} (recency=week)\n")
+    results = run_exa_search(test_query, num_results=3, recency="week")
 
     for src in results:
         print(f"[{src.id}] {src.title}")
