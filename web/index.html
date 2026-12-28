@@ -806,10 +806,11 @@
         <div>
           <label for="recencyFilter">Recency</label>
           <select id="recencyFilter">
-            <option value="">Any time</option>
-            <option value="7">Last 7 days</option>
-            <option value="30">Last 30 days</option>
-            <option value="90">Last 90 days</option>
+            <option value="any">Any time</option>
+<option value="day">Past 24 hours</option>
+<option value="week">Past 7 days</option>
+<option value="month">Past 30 days</option>
+<option value="year">Past year</option>
           </select>
         </div>
       </div>
@@ -1279,11 +1280,23 @@
         if (USE_MOCK) {
           data = await fetchMock(query, activeMode);
         } else {
+          const RECENCY_MAP = {
+            "1": "day",
+            "7": "week",
+            "30": "month",
+            "365": "year",
+            day: "day",
+            week: "week",
+            month: "month",
+            year: "year",
+          };
+          const recency = RECENCY_MAP[daysVal] || "any";
+
           const params = new URLSearchParams({
-  q: query,
-  mode: activeMode,
-});
-const t0 = performance.now();
+            q: query,
+            mode: activeMode,
+          });
+          if (recency !== "any") params.set("recency", recency);
         const res = await fetch(`${API_BASE_URL}/search?${params.toString()}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const raw = await res.json();
