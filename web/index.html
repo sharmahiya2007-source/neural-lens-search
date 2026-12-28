@@ -1302,14 +1302,16 @@
         const raw = await res.json();
         console.log("API response:", raw);
 
-        const cleanText = (str = "") =>
+       const cleanText = (str = "") =>
           str
             .replace(/^#{1,6}\s*/gm, "")
             .replace(/#{1,6}\s*/g, "")
             .replace(/\*\*/g, "")
+            .replace(/^\*\s+/gm, "• ")
+            .replace(/\*/g, "")
+            .replace(/\$([^$]+)\$/g, "$1")
             .replace(/\s*\.\.\.\s*/g, " ")
             .trim();
-
         const sources = (Array.isArray(raw)
           ? raw
           : (raw.sources || raw.results || raw.items || raw.data || [])
@@ -1454,18 +1456,31 @@
         return rows.slice(0, 3).map((r, i) => ({ num: `0${i + 1}`, ...r }));
       }
 
-      const sentences = (result.answer_md || "")
-        .replace(/[#*`]/g, "")
-        .replace(/\[\d+(?:,\s*\d+)*\]/g, "")
-        .split(/(?<=[.!?])\s+/)
-        .filter((s) => s.trim().length > 15);
+      const cleaned = (result.answer_md || "")
+          .replace(/[#*`]/g, "")
+          .replace(/\[\d+(?:,\s*\d+)*\]/g, "")
+          .replace(/^(based on (the )?(provided )?sources[,.:\s]*|here is (how|a summary of)[^:]*:\s*)/i, "")
+          .replace(/\s+([.,!?;:])/g, "$1")
+          .replace(/\s+/g, " ")
+          .trim();
 
-      const fallbackTitles = ["Core Consensus", "Key Finding", "Recommended Next"];
-      return [0, 1, 2].map((i) => ({
-        num: `0${i + 1}`,
-        title: fallbackTitles[i],
-        body: sentences[i] || `Backed by ${result.sources.length} verified sources retrieved via semantic search.`,
-      }));
+        const sentences = cleaned
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter((s) => s.length > 25);
+
+        const trimClean = (s, max = 120) => {
+          if (!s) return "";
+          if (s.length <= max) return s.replace(/[,;:\s]+$/, "");
+          return s.slice(0, max).replace(/\s+\S*$/, "").replace(/[,;:\s]+$/, "") + "…";
+        };
+
+        const fallbackTitles = ["Core Consensus", "Key Finding", "Recommended Next"];
+        return [0, 1, 2].map((i) => ({
+          num: `0${i + 1}`,
+          title: fallbackTitles[i],
+          body: trimClean(sentences[i]) || `Backed by ${result.sources.length} verified sources retrieved via semantic search.`,
+        }));
     }
 
     function drawVectorIcon(ctx, type, cx, cy) {
