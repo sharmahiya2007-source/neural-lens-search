@@ -72,13 +72,15 @@ def _extract_snippet(item: Any, limit: int = DEFAULT_SNIPPET_LIMIT) -> str:
 
 
 def run_exa_search(
-    query: str,
+    query: Any,
     num_results: int = 5,
     recency: Optional[str] = None,
     include_domains: Optional[List[str]] = None,
 ) -> List[SourceItem]:
     """Run a single Exa search and return normalized SourceItem objects."""
-    cleaned_query = (query or "").strip()
+    if isinstance(query, (list, tuple, set)):
+        query = " ".join(str(part).strip() for part in query if part and str(part).strip())
+    cleaned_query = str(query or "").strip()
     if not cleaned_query:
         return []
 
