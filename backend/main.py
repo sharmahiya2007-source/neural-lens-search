@@ -68,14 +68,13 @@ def _execute_search_pipeline(
     domains = _normalize_domains(include_domains)
 
     try:
-        sub_queries = decompose_query(query)
+        plan = decompose_query(query)
+        sub_queries = list(plan.sub_queries) if hasattr(plan, "sub_queries") else [query]
     except Exception as exc:
         print(f"[main] Query decomposition failed, falling back to raw query: {exc}")
         sub_queries = [query]
 
-    if not sub_queries:
-        sub_queries = [query]
-
+    sub_queries = [s.strip() for s in sub_queries if isinstance(s, str) and s.strip()] or [query]
     seen_urls: set[str] = set()
     deduped_sources: List[SourceItem] = []
 
