@@ -485,6 +485,61 @@
     .answer-card h3:first-child { margin-top: 0; }
     .answer-card ul { padding-left: 1.2rem; margin: 0.4rem 0 0.7rem; }
     .answer-card li { margin-bottom: 0.35rem; }
+    /* Day 7: Mode-specific layouts */
+    .deep-sections {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .deep-section-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+    }
+
+    .deep-section-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-subtle);
+      margin-bottom: 0.35rem;
+    }
+
+    .deep-section-card p {
+      margin: 0;
+      font-size: 0.91rem;
+      line-height: 1.65;
+    }
+
+    .deep-section-card ul {
+      margin: 0.35rem 0 0;
+      padding-left: 1.15rem;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-top: 0.85rem;
+    }
+
+    .compare-col {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.95rem 1.05rem;
+    }
+
+    .compare-col h4 {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: 1.25rem;
+      font-weight: 400;
+      margin-bottom: 0.45rem;
+      color: var(--text);
+    }
 
     /* Comparison table */
     .compare-table {
@@ -1261,6 +1316,82 @@
       };
     }
 
+    function formatLatency(ms) {
+      if (ms == null || Number.isNaN(ms)) return "—";
+      return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)} ms`;
+    }
+
+    function formatModeAnswer(mode, query, answerText, sources) {
+      // Split into clean paragraphs/lines
+      const lines = answerText
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      if (mode === "deep") {
+        // Group into structured research cards
+        const summary = lines[0] || answerText;
+        const bullets = lines.slice(1).filter((l) => l.startsWith("•") || l.length > 35);
+        const coreFindings = bullets.slice(0, Math.max(2, Math.ceil(bullets.length * 0.7)));
+        const gaps = bullets.slice(coreFindings.length);
+
+        return `
+          <div class="deep-sections">
+            <div class="deep-section-card">
+              <div class="deep-section-tag">01 · Overview</div>
+              <p>${summary}</p>
+            </div>
+            <div class="deep-section-card">
+              <div class="deep-section-tag">02 · Key Findings</div>
+              <ul>
+                ${(coreFindings.length ? coreFindings : [`Synthesized from ${sources.length} verified sources.`])
+                  .map((b) => `<li>${b.replace(/^•\s*/, "")}</li>`)
+                  .join("")}
+              </ul>
+            </div>
+            ${
+              gaps.length
+                ? `<div class="deep-section-card">
+                    <div class="deep-section-tag">03 · Nuances &amp; Limitations</div>
+                    <ul>
+                      ${gaps.map((b) => `<li>${b.replace(/^•\s*/, "")}</li>`).join("")}
+                    </ul>
+                  </div>`
+                : ""
+            }
+          </div>
+        `;
+      }
+
+      if (mode === "compare") {
+        const parts = query.split(/\s+vs\.?\s+/i);
+        const optA = (parts[0] || "Option A").trim();
+        const optB = (parts[1] || "Option B").trim();
+        const mid = Math.max(1, Math.ceil(lines.length / 2));
+        const colA = lines.slice(0, mid);
+        const colB = lines.slice(mid);
+
+        return `
+          <h3>Side-by-Side Comparison</h3>
+          <div class="compare-grid">
+            <div class="compare-col">
+              <h4>${optA}</h4>
+              <ul>${colA.map((l) => `<li>${l.replace(/^•\s*/, "")}</li>`).join("")}</ul>
+            </div>
+            <div class="compare-col">
+              <h4>${optB}</h4>
+              <ul>${(colB.length ? colB : ["See sources on the right for detailed trade-offs."])
+                .map((l) => `<li>${l.replace(/^•\s*/, "")}</li>`)
+                .join("")}</ul>
+            </div>
+          </div>
+        `;
+      }
+
+      // Default: quick & similar
+      return `<p>${answerText.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`;
+    }
+
     async function runSearch(query) {
       if (!searchHistory.includes(query)) {
         searchHistory.push(query);
@@ -1274,6 +1405,7 @@
 
       const domainKey = document.getElementById("domainFilter").value;
       const daysVal = document.getElementById("recencyFilter").value;
+      const t0 = performance.now();
 
       let data;
       try {
@@ -1297,48 +1429,50 @@
             mode: activeMode,
           });
           if (recency !== "any") params.set("recency", recency);
-        const res = await fetch(`${API_BASE_URL}/search?${params.toString()}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const raw = await res.json();
-        console.log("API response:", raw);
+          if (DOMAIN_MAP[domainKey]) {
+            params.set("include_domains", DOMAIN_MAP[domainKey].join(","));
+          }
 
-       const cleanText = (str = "") =>
-          str
-            .replace(/^#{1,6}\s*/gm, "")
-            .replace(/#{1,6}\s*/g, "")
-            .replace(/\*\*/g, "")
-            .replace(/^\*\s+/gm, "• ")
-            .replace(/\*/g, "")
-            .replace(/\$([^$]+)\$/g, "$1")
-            .replace(/\s*\.\.\.\s*/g, " ")
-            .trim();
-        const sources = (Array.isArray(raw)
-          ? raw
-          : (raw.sources || raw.results || raw.items || raw.data || [])
-        ).map((s, idx) => ({
-          id: s.id ?? idx + 1,
-          title: cleanText(s.title || s.url),
-          url: s.url,
-          snippet: cleanText(s.snippet || s.text || ""),
-        }));
+          const res = await fetch(`${API_BASE_URL}/search?${params.toString()}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const raw = await res.json();
+          console.log("API response:", raw);
 
-        const answerText = raw.answer
-          ? cleanText(raw.answer)
-          : sources.map((s) => `${s.snippet || s.title} [${s.id}]`).join("\n\n");
+          const cleanText = (str = "") =>
+            str
+              .replace(/^#{1,6}\s*/gm, "")
+              .replace(/#{1,6}\s*/g, "")
+              .replace(/\*\*/g, "")
+              .replace(/`/g, "")
+              .replace(/^\*\s+/gm, "• ")
+              .replace(/\*/g, "")
+              .replace(/\$([^$]+)\$/g, "$1")
+              .replace(/\s*\.\.\.\s*/g, " ")
+              .trim();
 
-        data = {
-          mode: activeMode,
-          latency_ms: raw.latency_ms ?? Math.round(performance.now() - t0),
-          answer_html: `<p>${answerText.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`,
-          answer_md: answerText,
-          sources: sources.map((s, idx) => ({
+          const sources = (Array.isArray(raw)
+            ? raw
+            : (raw.sources || raw.results || raw.items || raw.data || [])
+          ).map((s, idx) => ({
             id: s.id ?? idx + 1,
-            title: s.title || s.url,
+            title: cleanText(s.title || s.url),
             url: s.url,
-            snippet: s.snippet || s.text || "",
-          })),
-          follow_ups: raw.follow_ups || [],
-        };
+            snippet: cleanText(s.snippet || s.text || ""),
+          }));
+
+          const answerText = raw.answer
+            ? cleanText(raw.answer)
+            : sources.map((s) => `${s.snippet || s.title} [${s.id}]`).join("\n\n");
+
+          data = {
+            mode: activeMode,
+            latency_ms: raw.latency_ms ?? Math.round(performance.now() - t0),
+            cache_hit: Boolean(raw.cache_hit),
+            answer_html: formatModeAnswer(activeMode, query, answerText, sources),
+            answer_md: answerText,
+            sources,
+            followups: raw.follow_ups || raw.followups || [],
+          };
         }
       } catch (err) {
         loadingState.style.display = "none";
@@ -1349,10 +1483,10 @@
       lastResult = { query, ...data };
       loadingState.style.display = "none";
 
-      // Meta badges
+      // Meta badges (clean latency format: 8.6s instead of 8607 ms)
       document.getElementById("metaRow").innerHTML = `
         <span class="meta-pill">${data.mode.toUpperCase()}</span>
-        <span class="meta-pill">${data.latency_ms} ms</span>
+        <span class="meta-pill">${formatLatency(data.latency_ms)}</span>
         <span class="meta-pill">${data.cache_hit ? "CACHE HIT" : "LIVE FETCH"}</span>
       `;
 
