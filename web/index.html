@@ -1324,9 +1324,9 @@
     function formatModeAnswer(mode, query, answerText, sources) {
       // Split into clean paragraphs/lines
       const lines = answerText
-        .split(/\n+/)
-        .map((l) => l.trim())
-        .filter(Boolean);
+  .split(/\n+/)
+  .map((l) => l.trim())
+  .filter((l) => l && !/^(overview|executive summary|key findings|summary|limitations|nuances & limitations):?$/i.test(l));
 
       if (mode === "deep") {
         // Group into structured research cards
