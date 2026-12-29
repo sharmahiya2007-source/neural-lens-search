@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from backend.query_planner import decompose_query
 from backend.schemas import ResearchMode, SearchResponse, SimilarRequest, SourceItem
-from backend.search_engine import _get_exa_client, run_exa_search
+from backend.search_engine import _get_exa_client, resolve_domains, run_exa_search
 from backend.synthesizer import synthesize_answer
 
 load_dotenv()
@@ -29,7 +29,7 @@ MODE_MAX_SOURCES: Dict[str, int] = {
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_INDEX = PROJECT_ROOT / "web" / "index.html"
 
-app = FastAPI(title="Neural Lens Search API", version="0.7.0")
+app = FastAPI(title="Neural Lens Search API", version="0.8.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -45,6 +45,7 @@ class SearchRequest(BaseModel):
     mode: ResearchMode = "quick"
     num_results: int = Field(default=5, ge=1, le=20)
     recency: Optional[str] = None
+    source_focus: Optional[str] = None
     include_domains: Optional[List[str]] = None
 
 
@@ -58,22 +59,7 @@ def _normalize_mode(mode: Optional[str]) -> ResearchMode:
     )
 
 
-def _normalize_domains(include_domains: Optional[List[str]]) -> Optional[List[str]]:
-    if not include_domains:
-        return None
-    cleaned: List[str] = []
-    for entry in include_domains:
-        if not entry:
-            continue
-        for part in entry.split(","):
-            domain = part.strip()
-            if domain:
-                cleaned.append(domain)
-    return cleaned or None
-
-
 def _normalize_sub_queries(raw_sub_queries: Any, fallback_query: str) -> List[str]:
-    """Ensure sub_queries is always a flat list of non-empty strings."""
     sub_queries: List[str] = []
 
     if isinstance(raw_sub_queries, str):
@@ -114,12 +100,13 @@ def _run_similar_search(
     url: str,
     num_results: int = 6,
     include_domains: Optional[List[str]] = None,
+    source_focus: Optional[str] = None,
 ) -> List[SourceItem]:
     exa = _get_exa_client()
     if exa is None:
         return []
 
-    domains = _normalize_domains(include_domains)
+    domains = resolve_domains(source_focus=source_focus, include_domains=include_domains)
     kwargs: Dict[str, Any] = {
         "url": url,
         "num_results": max(1, min(num_results, 20)),
@@ -134,11 +121,16 @@ def _run_similar_search(
         response = exa.find_similar(url=url, num_results=max(1, min(num_results, 20)))
     except Exception as exc:
         print(f"[main] Exa find_similar failed for '{url}': {exc}")
-        return run_exa_search(query=url, num_results=num_results, include_domains=domains)
+        return run_exa_search(
+            query=url,
+            num_results=num_results,
+            include_domains=domains,
+            source_focus=source_focus,
+        )
 
     raw_results = getattr(response, "results", None) or []
     sources: List[SourceItem] = []
-    for idx, item in enumerate(raw_results, start=1):
+    for item in raw_results:
         item_url = (getattr(item, "url", None) or "").strip()
         if not item_url:
             continue
@@ -168,6 +160,7 @@ def _execute_search_pipeline(
     mode: str = "quick",
     num_results: int = 5,
     recency: Optional[str] = None,
+    source_focus: Optional[str] = None,
     include_domains: Optional[List[str]] = None,
 ) -> SearchResponse:
     query = (q or "").strip()
@@ -176,7 +169,7 @@ def _execute_search_pipeline(
 
     research_mode = _normalize_mode(mode)
     started_at = time.perf_counter()
-    domains = _normalize_domains(include_domains)
+    domains = resolve_domains(source_focus=source_focus, include_domains=include_domains)
     max_sources = MODE_MAX_SOURCES[research_mode]
 
     if research_mode == "similar":
@@ -214,6 +207,7 @@ def _execute_search_pipeline(
                 num_results=per_query_results,
                 recency=recency,
                 include_domains=domains,
+                fallback_unfiltered=True,
             )
             for item in results:
                 normalized_url = item.url.strip()
@@ -287,6 +281,7 @@ def search_get(
     mode: ResearchMode = Query(default="quick"),
     num_results: int = Query(default=5, ge=1, le=20),
     recency: Optional[str] = Query(default=None),
+    source_focus: Optional[str] = Query(default=None),
     include_domains: Optional[List[str]] = Query(default=None),
 ) -> SearchResponse:
     return _execute_search_pipeline(
@@ -294,6 +289,7 @@ def search_get(
         mode=mode,
         num_results=num_results,
         recency=recency,
+        source_focus=source_focus,
         include_domains=include_domains,
     )
 
@@ -305,6 +301,7 @@ def search_post(payload: SearchRequest) -> SearchResponse:
         mode=payload.mode,
         num_results=payload.num_results,
         recency=payload.recency,
+        source_focus=payload.source_focus,
         include_domains=payload.include_domains,
     )
 

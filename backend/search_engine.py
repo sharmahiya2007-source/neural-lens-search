@@ -2,131 +2,168 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 from exa_py import Exa
 
 from backend.schemas import SourceItem
 
-RECENCY_DELTAS = {
-    "day": timedelta(days=1),
-    "week": timedelta(days=7),
-    "month": timedelta(days=30),
-    "year": timedelta(days=365),
+DOMAIN_PRESETS: Dict[str, List[str]] = {
+    "academic": [
+        "arxiv.org",
+        "scholar.google.com",
+        "semanticscholar.org",
+        "ieee.org",
+        "nature.com",
+    ],
+    "code": [
+        "github.com",
+        "huggingface.co",
+        "docs.python.org",
+    ],
+    "reddit": [
+        "reddit.com",
+    ],
 }
 
-DEFAULT_SNIPPET_LIMIT = 400
-FALLBACK_SNIPPET = "Preview unavailable (source may restrict automated access)."
+
+def resolve_domains(
+    source_focus: Optional[str] = None,
+    include_domains: Optional[List[str]] = None,
+) -> Optional[List[str]]:
+    """Combine explicit include_domains with a named source_focus preset."""
+    domains: List[str] = []
+
+    if source_focus:
+        key = source_focus.strip().lower()
+        if key in DOMAIN_PRESETS:
+            domains.extend(DOMAIN_PRESETS[key])
+
+    if include_domains:
+        for entry in include_domains:
+            if not entry:
+                continue
+            for part in entry.split(","):
+                cleaned = part.strip().lower()
+                if cleaned.startswith("https://"):
+                    cleaned = cleaned[8:]
+                elif cleaned.startswith("http://"):
+                    cleaned = cleaned[7:]
+                cleaned = cleaned.split("/")[0]
+                if cleaned:
+                    domains.append(cleaned)
+
+    deduped: List[str] = []
+    seen = set()
+    for d in domains:
+        if d not in seen:
+            seen.add(d)
+            deduped.append(d)
+    return deduped or None
 
 
 def _get_exa_client() -> Optional[Exa]:
-    """Initialize and return an Exa client using EXA_API_KEY."""
     api_key = os.getenv("EXA_API_KEY", "").strip()
     if not api_key:
-        print("[search_engine] EXA_API_KEY is missing.")
         return None
     return Exa(api_key=api_key)
 
 
-def _get_start_published_date(recency: Optional[str]) -> Optional[str]:
-    """Map recency ('day', 'week', 'month', 'year') to an ISO-8601 UTC date string."""
+def _recency_to_start_date(recency: Optional[str]) -> Optional[str]:
     if not recency:
         return None
-
-    normalized = recency.strip().lower()
-    if normalized in {"any", "all", "none"}:
+    key = recency.strip().lower()
+    days_map = {
+        "day": 1,
+        "24h": 1,
+        "week": 7,
+        "7d": 7,
+        "month": 30,
+        "30d": 30,
+        "year": 365,
+    }
+    days = days_map.get(key)
+    if not days:
         return None
-
-    delta = RECENCY_DELTAS.get(normalized)
-    if not delta:
-        return None
-
-    start_dt = datetime.now(timezone.utc) - delta
-    return start_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    dt = datetime.now(timezone.utc) - timedelta(days=days)
+    return dt.strftime("%Y-%m-%dT00:00:00.000Z")
 
 
-def _clean_domains(include_domains: Optional[List[str]]) -> Optional[List[str]]:
-    """Normalize domain filters and drop empty entries."""
-    if not include_domains:
-        return None
-    cleaned = [d.strip() for d in include_domains if d and d.strip()]
-    return cleaned or None
-
-
-def _extract_snippet(item: Any, limit: int = DEFAULT_SNIPPET_LIMIT) -> str:
-    """Extract highlights with fallbacks when a page is blocked or returns empty content."""
-    highlights = getattr(item, "highlights", None)
-    if isinstance(highlights, list):
-        joined = " ".join(str(h).strip() for h in highlights if h and str(h).strip())
-        if joined:
-            return joined[:limit]
-    elif isinstance(highlights, str) and highlights.strip():
-        return highlights.strip()[:limit]
-
-    for attr in ("summary", "text"):
-        value = getattr(item, attr, None)
-        if isinstance(value, str) and value.strip():
-            return value.strip()[:limit]
-
-    return FALLBACK_SNIPPET
+def _parse_exa_results(raw_results: Any, limit: int) -> List[SourceItem]:
+    items: List[SourceItem] = []
+    for raw in raw_results or []:
+        url = (getattr(raw, "url", None) or "").strip()
+        if not url:
+            continue
+        title = (getattr(raw, "title", None) or "").strip() or "Untitled"
+        highlights = getattr(raw, "highlights", None)
+        if isinstance(highlights, list) and highlights:
+            snippet = " ".join(str(h).strip() for h in highlights if h)
+        else:
+            snippet = (
+                getattr(raw, "summary", None)
+                or getattr(raw, "text", None)
+                or "Retrieved from Exa."
+            )
+        items.append(
+            SourceItem(
+                id=len(items) + 1,
+                title=title,
+                url=url,
+                snippet=str(snippet).strip()[:450],
+            )
+        )
+        if len(items) >= limit:
+            break
+    return items
 
 
 def run_exa_search(
-    query: Any,
+    query: str,
     num_results: int = 5,
     recency: Optional[str] = None,
     include_domains: Optional[List[str]] = None,
+    source_focus: Optional[str] = None,
+    fallback_unfiltered: bool = True,
 ) -> List[SourceItem]:
-    """Run a single Exa search and return normalized SourceItem objects."""
-    if isinstance(query, (list, tuple, set)):
-        query = " ".join(str(part).strip() for part in query if part and str(part).strip())
-    cleaned_query = str(query or "").strip()
-    if not cleaned_query:
-        return []
-
     exa = _get_exa_client()
     if exa is None:
+        print("[search_engine] EXA_API_KEY missing; returning empty results.")
         return []
 
-    safe_num_results = max(1, min(int(num_results or 5), 20))
-    start_published_date = _get_start_published_date(recency)
-    domains = _clean_domains(include_domains)
+    domains = resolve_domains(source_focus=source_focus, include_domains=include_domains)
+    start_published_date = _recency_to_start_date(recency)
+    clamped_num = max(1, min(num_results, 20))
 
-    search_kwargs: dict[str, Any] = {
-        "query": cleaned_query,
-        "num_results": safe_num_results,
-        "type": "auto",
-        "contents": {"highlights": True},
-    }
-    if start_published_date:
-        search_kwargs["start_published_date"] = start_published_date
-    if domains:
-        search_kwargs["include_domains"] = domains
+    def _call(active_domains: Optional[List[str]]) -> List[SourceItem]:
+        kwargs: Dict[str, Any] = {
+            "query": query,
+            "num_results": clamped_num,
+            "type": "auto",
+            "contents": {"highlights": True},
+        }
+        if active_domains:
+            kwargs["include_domains"] = active_domains
+        if start_published_date:
+            kwargs["start_published_date"] = start_published_date
+
+        response = exa.search(**kwargs)
+        return _parse_exa_results(getattr(response, "results", None), clamped_num)
 
     try:
-        response = exa.search(**search_kwargs)
-    except Exception as exc:
-        print(f"[search_engine] Exa search failed for '{cleaned_query}': {exc}")
-        return []
-
-    raw_results = getattr(response, "results", None) or []
-    sources: List[SourceItem] = []
-
-    for index, item in enumerate(raw_results, start=1):
-        url = (getattr(item, "url", None) or "").strip()
-        if not url:
-            continue
-
-        title = (getattr(item, "title", None) or "").strip() or "Untitled"
-        snippet = _extract_snippet(item)
-
-        sources.append(
-            SourceItem(
-                id=index,
-                title=title,
-                url=url,
-                snippet=snippet,
+        results = _call(domains)
+        if not results and domains and fallback_unfiltered:
+            print(
+                f"[search_engine] 0 results for '{query}' with domains={domains}; "
+                "retrying without domain restriction."
             )
-        )
-
-    return sources
+            results = _call(None)
+        return results
+    except Exception as exc:
+        print(f"[search_engine] Exa search failed for '{query}': {exc}")
+        if domains and fallback_unfiltered:
+            try:
+                return _call(None)
+            except Exception as retry_exc:
+                print(f"[search_engine] Fallback Exa search failed: {retry_exc}")
+        return []
