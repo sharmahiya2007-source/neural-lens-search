@@ -1,66 +1,98 @@
-from datetime import datetime, timezone
+from __future__ import annotations
+
 import os
+import re
 from typing import List
-from dotenv import load_dotenv
+
 from google import genai
-from pydantic import BaseModel, Field
-
-load_dotenv()
-
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-
-# Using the current lightweight, fast Gemini model for query routing/splitting
-MODEL_NAME = "gemini-3.5-flash-lite"
 
 
-def _date_context() -> tuple[str, str]:
-    now = datetime.now(timezone.utc)
-    return now.strftime("%B %d, %Y"), now.strftime("%B %Y")
+def _split_comparison_subjects(query: str) -> List[str]:
+    parts = re.split(r"\b(?:vs\.?|versus|compared to|compare)\b", query, flags=re.IGNORECASE)
+    cleaned = [p.strip(" ,?-") for p in parts if p.strip(" ,?-")]
+    return cleaned[:2]
 
 
-class QueryPlan(BaseModel):
-    original_query: str = Field(description="The user's original question.")
-    sub_queries: List[str] = Field(
-        description="2 to 3 crisp, standalone web search queries covering different angles of the original question.",
-        min_length=1,
-        max_length=3,
+def _fallback_sub_queries(query: str, mode: str) -> List[str]:
+    q = query.strip()
+    if mode == "compare":
+        subjects = _split_comparison_subjects(q)
+        if len(subjects) == 2:
+            a, b = subjects
+            return [
+                f"{a} overview architecture pros cons benchmarks",
+                f"{b} overview architecture pros cons benchmarks",
+                f"{a} vs {b} differences limitations comparison",
+            ]
+        return [
+            f"{q} pros cons trade-offs",
+            f"{q} benchmarks and real-world adoption",
+        ]
+
+    if mode == "deep":
+        return [
+            f"{q} overview definitions and core concepts",
+            f"{q} recent research findings and empirical results",
+            f"{q} practical architectures and real-world deployments",
+            f"{q} limitations failure modes and open challenges",
+            f"{q} future directions and comparisons",
+        ]
+
+    return [q]
+
+
+def decompose_query(query: str, mode: str = "quick") -> List[str]:
+    """Generate mode-aware sub-queries for quick, deep, compare, or similar flows."""
+    cleaned = (query or "").strip()
+    if not cleaned:
+        return []
+
+    normalized_mode = (mode or "quick").strip().lower()
+    if normalized_mode == "similar":
+        return [cleaned]
+
+    if normalized_mode == "quick":
+        return [cleaned]
+
+    fallback = _fallback_sub_queries(cleaned, normalized_mode)
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return fallback
+
+    target_count = 5 if normalized_mode == "deep" else 3
+    mode_instruction = (
+        "Break this research query into 4-5 distinct, non-overlapping search sub-queries covering "
+        "overview, empirical evidence/findings, real-world usage, limitations/gaps, and trade-offs."
+        if normalized_mode == "deep"
+        else "Break this comparison query into 3 focused search sub-queries covering each option "
+        "individually plus a direct side-by-side comparison."
     )
 
-
-def decompose_query(user_query: str) -> QueryPlan:
-    """Split a complex user question into 2-3 date-aware search sub-queries using Gemini."""
-    today_str, month_year = _date_context()
-
-    prompt = (
-        f"Today's date is {today_str}.\n"
-        "Break the user's question into 2 to 3 short, specific web search queries "
-        "that work well for semantic search. If the question is already simple, "
-        "return 1 or 2 focused queries.\n"
-        f"Rules: If the question asks about recent events, news, releases, or current "
-        f"status, include {month_year} or the current year in the relevant sub-queries "
-        "rather than relying only on metadata filters.\n\n"
-        f"User question: {user_query}"
-    )
-
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config={
-            "response_mime_type": "application/json",
-            "response_schema": QueryPlan,
-        },
-    )
-
-    return response.parsed
-
-
-if __name__ == "__main__":
-    test_question = (
-        "Compare lightweight Linux distros for a 4GB RAM laptop and explain "
-        "whether upgrading to an SSD helps more than switching distros"
-    )
-    print(f"Original: {test_question}\n")
-    plan = decompose_query(test_question)
-    print("Generated Sub-Queries:")
-    for i, q in enumerate(plan.sub_queries, start=1):
-        print(f"  {i}. {q}")
+    try:
+        client = genai.Client(api_key=api_key)
+        prompt = (
+            f"{mode_instruction}\n"
+            f"Return ONLY one sub-query per line, no numbering, no bullets, no markdown.\n"
+            f"Query: {cleaned}"
+        )
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+        )
+        text = (getattr(response, "text", None) or "").strip()
+        lines = [
+            re.sub(r"^[-*•\d.)\s]+", "", line).strip()
+            for line in text.splitlines()
+            if line.strip()
+        ]
+        deduped: List[str] = []
+        seen = set()
+        for line in lines:
+            key = line.lower()
+            if key not in seen:
+                seen.add(key)
+                deduped.append(line)
+        return deduped[:target_count] if deduped else fallback
+    except Exception as exc:
+        print(f"[query_planner] Falling back to heuristic sub-queries: {exc}")
+        return fallback
