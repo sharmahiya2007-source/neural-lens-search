@@ -1425,19 +1425,19 @@
             month: "month",
             year: "year",
           };
-  const recency = document.getElementById("recencySelect")?.value;
-if (recency && recency !== "any") {
-  params.set("recency", recency);
-}
+const recency = RECENCY_MAP[daysVal] || document.getElementById("recencySelect")?.value || "any";
+          const sourceFocus = document.getElementById("sourceFocusSelect")?.value || "all";
 
-const sourceFocus = document.getElementById("sourceFocusSelect")?.value;
-if (sourceFocus) {
-  params.set("source_focus", sourceFocus);
-}
+          const params = new URLSearchParams({
+            q: query,
+            mode: activeMode,
+          });
+          if (recency && recency !== "any") params.set("recency", recency);
+          if (sourceFocus && sourceFocus !== "all") params.set("source_focus", sourceFocus);
 
-const response = await fetch(`/search?${params.toString()}`);
-if (!response.ok) throw new Error(`HTTP ${response.status}`);
-const raw = await response.json();
+          const response = await fetch(`/search?${params.toString()}`);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const raw = await response.json();
 
           const cleanText = (str = "") =>
             str
