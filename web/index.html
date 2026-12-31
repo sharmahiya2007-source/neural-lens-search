@@ -851,12 +851,12 @@
       <div class="filter-group">
         <div>
           <label for="domainFilter">Source focus</label>
-          <select id="domainFilter">
-            <option value="all">All Web</option>
-            <option value="github">GitHub / Code</option>
-            <option value="reddit">Reddit / Discussions</option>
-            <option value="arxiv">arXiv / Research Papers</option>
-          </select>
+          <select id="sourceFocusSelect">
+  <option value="">All Web</option>
+  <option value="academic">Academic / Research Papers</option>
+  <option value="code">GitHub / Code</option>
+  <option value="reddit">Reddit / Discussions</option>
+</select>
         </div>
         <div>
           <label for="recencyFilter">Recency</label>
@@ -1326,8 +1326,11 @@
       const lines = answerText
   .split(/\n+/)
   .map((l) => l.trim())
-  .filter((l) => l && !/^(overview|executive summary|key findings|summary|limitations|nuances & limitations):?$/i.test(l));
-
+  .filter(
+    (l) =>
+      l &&
+      !/^(overview|executive summary|key findings|summary|limitations|nuances & limitations):?$/i.test(l)
+  );
       if (mode === "deep") {
         // Group into structured research cards
         const summary = lines[0] || answerText;
@@ -1422,21 +1425,19 @@
             month: "month",
             year: "year",
           };
-          const recency = RECENCY_MAP[daysVal] || "any";
+  const recency = document.getElementById("recencySelect")?.value;
+if (recency && recency !== "any") {
+  params.set("recency", recency);
+}
 
-          const params = new URLSearchParams({
-            q: query,
-            mode: activeMode,
-          });
-          if (recency !== "any") params.set("recency", recency);
-          if (DOMAIN_MAP[domainKey]) {
-            params.set("include_domains", DOMAIN_MAP[domainKey].join(","));
-          }
+const sourceFocus = document.getElementById("sourceFocusSelect")?.value;
+if (sourceFocus) {
+  params.set("source_focus", sourceFocus);
+}
 
-          const res = await fetch(`${API_BASE_URL}/search?${params.toString()}`);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const raw = await res.json();
-          console.log("API response:", raw);
+const response = await fetch(`/search?${params.toString()}`);
+if (!response.ok) throw new Error(`HTTP ${response.status}`);
+const raw = await response.json();
 
           const cleanText = (str = "") =>
             str
@@ -1483,12 +1484,23 @@
       lastResult = { query, ...data };
       loadingState.style.display = "none";
 
-      // Meta badges (clean latency format: 8.6s instead of 8607 ms)
-      document.getElementById("metaRow").innerHTML = `
-        <span class="meta-pill">${data.mode.toUpperCase()}</span>
-        <span class="meta-pill">${formatLatency(data.latency_ms)}</span>
-        <span class="meta-pill">${data.cache_hit ? "CACHE HIT" : "LIVE FETCH"}</span>
-      `;
+    // Meta badges (clean latency format: 8.6s instead of 8607 ms)
+  const FOCUS_LABELS = {
+    academic: "Academic",
+    code: "Code & Docs",
+    reddit: "Reddit",
+  };
+  const activeFocus = document.getElementById("sourceFocusSelect")?.value || "";
+  const focusBadgeHtml = FOCUS_LABELS[activeFocus]
+    ? `<span class="meta-pill">${FOCUS_LABELS[activeFocus]}</span>`
+    : "";
+
+  document.getElementById("metaRow").innerHTML = `
+    <span class="meta-pill">${data.mode.toUpperCase()}</span>
+    <span class="meta-pill">${formatLatency(data.latency_ms)}</span>
+    <span class="meta-pill">${data.cache_hit ? "CACHE HIT" : "LIVE FETCH"}</span>
+    ${focusBadgeHtml}
+  `;
 
       // Answer with clickable + hover-linked citation pills
       answerCard.innerHTML = formatCitations(data.answer_html, data.sources);
@@ -1683,8 +1695,7 @@
       ctx.font = "600 18px 'Plus Jakarta Sans', sans-serif";
       ctx.fillStyle = "#1C1917";
       ctx.fillText("NeuralLens · Research Infographic", 122, 100);
-
-      const meta = `${lastResult.mode.toUpperCase()}  ·  ${lastResult.sources.length} SOURCES  ·  ${lastResult.latency_ms} ms`;
+      const meta = `${lastResult.mode.toUpperCase()}  ·  ${lastResult.sources.length} SOURCES  ·  ${(Number(lastResult.latency_ms || 0) / 1000).toFixed(1)}s`;
       ctx.font = "500 13px 'JetBrains Mono', monospace";
       const mw = ctx.measureText(meta).width + 26;
       ctx.fillStyle = "#F4F2EE";
