@@ -850,7 +850,7 @@
       <div class="sidebar-label">Filters</div>
       <div class="filter-group">
         <div>
-          <label for="domainFilter">Source focus</label>
+          <label for="sourceFocusSelect">Source focus</label>
           <select id="sourceFocusSelect">
   <option value="">All Web</option>
   <option value="academic">Academic / Research Papers</option>
@@ -1406,7 +1406,6 @@
       resultsSection.classList.remove("visible");
       loadingState.style.display = "block";
 
-      const domainKey = document.getElementById("domainFilter").value;
       const daysVal = document.getElementById("recencyFilter").value;
       const t0 = performance.now();
 
