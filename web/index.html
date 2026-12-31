@@ -1292,15 +1292,19 @@
           };
           const recency = RECENCY_MAP[daysVal] || "any";
 
+         
           const params = new URLSearchParams({
-            q: query,
-            mode: activeMode,
-          });
-          if (recency !== "any") params.set("recency", recency);
-        const res = await fetch(`${API_BASE_URL}/search?${params.toString()}`);
+  q: query,
+  mode: activeMode,
+});
+if (recency !== "any") params.set("recency", recency);
+if (sourceFocus && sourceFocus !== "all") params.set("source_focus", sourceFocus);
+const res = await fetch(`${API_BASE_URL}/search?${params.toString()}`);
+
+
+         
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const raw = await res.json();
-        console.log("API response:", raw);
+       
 
        const cleanText = (str = "") =>
           str
