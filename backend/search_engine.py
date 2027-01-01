@@ -21,9 +21,6 @@ DOMAIN_PRESETS: Dict[str, List[str]] = {
         "huggingface.co",
         "docs.python.org",
     ],
-    "reddit": [
-        "reddit.com",
-    ],
 }
 
 

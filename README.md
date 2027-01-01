@@ -1,6 +1,6 @@
 # Neural Lens Search
 
-A general-purpose AI semantic search engine built with Exa Neural Search, Gemini, FastAPI, and Streamlit.
+A semantic AI research engine built with Exa Neural Search, Gemini, FastAPI, and a single-file web UI.
 
 ## Team
 - **Hiya** — Backend, Neural Retrieval & AI Pipeline
@@ -8,8 +8,6 @@ A general-purpose AI semantic search engine built with Exa Neural Search, Gemini
 
 ## Setup
 1. Copy `.env.example` to `.env` and add your `EXA_API_KEY` and `GEMINI_API_KEY`.
-2. Create a virtual environment and install dependencies:
+2. Install dependencies:
    ```bash
-   python -m venv venv
-   venv\Scripts\activate
    pip install -r requirements.txt

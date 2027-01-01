@@ -795,12 +795,11 @@
       <div class="sidebar-label">Filters</div>
       <div class="filter-group">
         <div>
-          <label for="domainFilter">Source focus</label>
+<label for="domainFilter">Source focus</label>
           <select id="domainFilter">
             <option value="all">All Web</option>
-            <option value="github">GitHub / Code</option>
-            <option value="reddit">Reddit / Discussions</option>
             <option value="arxiv">arXiv / Research Papers</option>
+            <option value="github">GitHub / Code</option>
           </select>
         </div>
         <div>
@@ -1272,7 +1271,6 @@
       resultsSection.classList.remove("visible");
       loadingState.style.display = "block";
 
-      const domainKey = document.getElementById("domainFilter").value;
       const daysVal = document.getElementById("recencyFilter").value;
 
       let data;
@@ -1353,11 +1351,30 @@ const res = await fetch(`${API_BASE_URL}/search?${params.toString()}`);
       lastResult = { query, ...data };
       loadingState.style.display = "none";
 
-      // Meta badges
+// Meta badges (clean latency format + active source focus badge)
+      const FOCUS_LABELS = {
+        academic: "Academic",
+        arxiv: "Academic",
+        code: "Code & Docs",
+        github: "Code & Docs",
+      };
+      const focusEl =
+        document.getElementById("domainFilter") ||
+        document.getElementById("sourceFocusSelect");
+      const activeFocus = focusEl?.value || "";
+      const focusBadgeHtml = FOCUS_LABELS[activeFocus]
+        ? `<span class="meta-pill">${FOCUS_LABELS[activeFocus]}</span>`
+        : "";
+      const latencyText =
+        typeof formatLatency === "function"
+          ? formatLatency(data.latency_ms)
+          : `${data.latency_ms} ms`;
+
       document.getElementById("metaRow").innerHTML = `
         <span class="meta-pill">${data.mode.toUpperCase()}</span>
-        <span class="meta-pill">${data.latency_ms} ms</span>
+        <span class="meta-pill">${latencyText}</span>
         <span class="meta-pill">${data.cache_hit ? "CACHE HIT" : "LIVE FETCH"}</span>
+        ${focusBadgeHtml}
       `;
 
       // Answer with clickable + hover-linked citation pills
