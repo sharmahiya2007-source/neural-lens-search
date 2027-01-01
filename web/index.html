@@ -855,7 +855,6 @@
   <option value="">All Web</option>
   <option value="academic">Academic / Research Papers</option>
   <option value="code">GitHub / Code</option>
-  <option value="reddit">Reddit / Discussions</option>
 </select>
         </div>
         <div>
@@ -1487,7 +1486,6 @@ const recency = RECENCY_MAP[daysVal] || document.getElementById("recencySelect")
   const FOCUS_LABELS = {
     academic: "Academic",
     code: "Code & Docs",
-    reddit: "Reddit",
   };
   const activeFocus = document.getElementById("sourceFocusSelect")?.value || "";
   const focusBadgeHtml = FOCUS_LABELS[activeFocus]

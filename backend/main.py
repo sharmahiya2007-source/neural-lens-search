@@ -207,7 +207,7 @@ def _execute_search_pipeline(
                 num_results=per_query_results,
                 recency=recency,
                 include_domains=domains,
-                fallback_unfiltered=(source_focus or "").strip().lower() != "reddit",
+                fallback_unfiltered=True,
             )
             for item in results:
                 normalized_url = item.url.strip()
