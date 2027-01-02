@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
@@ -25,6 +26,15 @@ MODE_MAX_SOURCES: Dict[str, int] = {
     "compare": 10,
     "similar": 8,
 }
+
+CACHE_TTL_SECONDS = 900  # 15 minutes
+CACHE_MAX_ENTRIES = 128
+
+_CACHE_LOCK = threading.Lock()
+_SEARCH_CACHE: Dict[
+    Tuple[str, str, str, Tuple[str, ...], str, int, Tuple[str, ...]],
+    Tuple[float, SearchResponse],
+] = {}
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_INDEX = PROJECT_ROOT / "web" / "index.html"
@@ -59,6 +69,83 @@ def _normalize_mode(mode: Optional[str]) -> ResearchMode:
     )
 
 
+def _normalize_include_domains(include_domains: Optional[List[str]]) -> Tuple[str, ...]:
+    if not include_domains:
+        return ()
+    cleaned: List[str] = []
+    for entry in include_domains:
+        if not entry:
+            continue
+        for part in entry.split(","):
+            item = part.strip().lower()
+            if item.startswith("https://"):
+                item = item[8:]
+            elif item.startswith("http://"):
+                item = item[7:]
+            item = item.split("/")[0]
+            if item and item not in cleaned:
+                cleaned.append(item)
+    return tuple(cleaned)
+
+
+def _build_cache_key(
+    query: str,
+    mode: ResearchMode,
+    num_results: int,
+    recency: Optional[str],
+    source_focus: Optional[str],
+    domains: Optional[List[str]],
+    include_domains: Optional[List[str]],
+) -> Tuple[str, str, str, Tuple[str, ...], str, int, Tuple[str, ...]]:
+    return (
+        query.strip().lower(),
+        mode,
+        (source_focus or "").strip().lower(),
+        tuple(domains or ()),
+        (recency or "").strip().lower(),
+        max(1, min(num_results, 20)),
+        _normalize_include_domains(include_domains),
+    )
+
+
+def _get_cached_response(
+    key: Tuple[str, str, str, Tuple[str, ...], str, int, Tuple[str, ...]],
+) -> Optional[SearchResponse]:
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        entry = _SEARCH_CACHE.get(key)
+        if entry is None:
+            return None
+        expires_at, cached_response = entry
+        if expires_at <= now:
+            _SEARCH_CACHE.pop(key, None)
+            return None
+        return cached_response.model_copy(deep=True)
+
+
+def _set_cached_response(
+    key: Tuple[str, str, str, Tuple[str, ...], str, int, Tuple[str, ...]],
+    response: SearchResponse,
+) -> None:
+    now = time.monotonic()
+    expires_at = now + CACHE_TTL_SECONDS
+    snapshot = response.model_copy(deep=True)
+    snapshot.cache_hit = False
+
+    with _CACHE_LOCK:
+        expired_keys = [k for k, (exp, _) in _SEARCH_CACHE.items() if exp <= now]
+        for k in expired_keys:
+            _SEARCH_CACHE.pop(k, None)
+
+        if key in _SEARCH_CACHE:
+            _SEARCH_CACHE.pop(key, None)
+        elif len(_SEARCH_CACHE) >= CACHE_MAX_ENTRIES:
+            oldest_key = next(iter(_SEARCH_CACHE))
+            _SEARCH_CACHE.pop(oldest_key, None)
+
+        _SEARCH_CACHE[key] = (expires_at, snapshot)
+
+
 def _normalize_sub_queries(raw_sub_queries: Any, fallback_query: str) -> List[str]:
     sub_queries: List[str] = []
 
@@ -86,6 +173,32 @@ def _normalize_sub_queries(raw_sub_queries: Any, fallback_query: str) -> List[st
                     sub_queries.append(cleaned)
 
     return sub_queries or [fallback_query]
+
+
+def _build_follow_ups(query: str, mode: ResearchMode, sub_queries: List[str]) -> List[str]:
+    suggestions: List[str] = []
+    for sub_q in sub_queries:
+        cleaned = sub_q.strip()
+        if cleaned and cleaned.lower() != query.strip().lower() and cleaned not in suggestions:
+            suggestions.append(cleaned)
+    if suggestions:
+        return suggestions[:3]
+
+    short_q = query.strip()[:50]
+    if mode == "compare":
+        return [
+            f"{short_q} benchmarks and latency",
+            f"{short_q} production trade-offs",
+        ]
+    if mode == "similar":
+        return [
+            f"GitHub implementations related to {short_q}",
+            f"Key limitations of {short_q}",
+        ]
+    return [
+        f"Compare trade-offs for {short_q}",
+        f"Limitations and failure modes of {short_q}",
+    ]
 
 
 def _validate_http_url(raw_url: str) -> str:
@@ -172,6 +285,21 @@ def _execute_search_pipeline(
     domains = resolve_domains(source_focus=source_focus, include_domains=include_domains)
     max_sources = MODE_MAX_SOURCES[research_mode]
 
+    cache_key = _build_cache_key(
+        query=query,
+        mode=research_mode,
+        num_results=num_results,
+        recency=recency,
+        source_focus=source_focus,
+        domains=domains,
+        include_domains=include_domains,
+    )
+    cached = _get_cached_response(cache_key)
+    if cached is not None:
+        cached.cache_hit = True
+        cached.latency_ms = int((time.perf_counter() - started_at) * 1000)
+        return cached
+
     if research_mode == "similar":
         validated_url = _validate_http_url(query)
         sub_queries = [validated_url]
@@ -179,6 +307,7 @@ def _execute_search_pipeline(
             url=validated_url,
             num_results=max(num_results, 6),
             include_domains=domains,
+            source_focus=source_focus,
         )[:max_sources]
     else:
         try:
@@ -244,6 +373,7 @@ def _execute_search_pipeline(
         )
         sections = {}
 
+    follow_ups = _build_follow_ups(query=query, mode=research_mode, sub_queries=sub_queries)
     latency_ms = int((time.perf_counter() - started_at) * 1000)
 
     payload = {
@@ -254,9 +384,17 @@ def _execute_search_pipeline(
         "sections": sections,
         "sources": deduped_sources,
         "results": deduped_sources,
+        "claims": [],
+        "follow_ups": follow_ups,
+        "cache_hit": False,
         "latency_ms": latency_ms,
     }
-    return SearchResponse.model_validate(payload)
+    validated = SearchResponse.model_validate(payload)
+
+    if deduped_sources:
+        _set_cached_response(cache_key, validated)
+
+    return validated
 
 
 @app.get("/")
