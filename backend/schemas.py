@@ -7,11 +7,27 @@ from pydantic import BaseModel, Field
 ResearchMode = Literal["quick", "deep", "compare", "similar"]
 
 
+class LinkedRepo(BaseModel):
+    url: str
+    full_name: str
+    stars: Optional[int] = None
+    match_type: Optional[str] = None
+    confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+
+
+class ClaimItem(BaseModel):
+    claim: str
+    status: str = "unverified"
+    source_ids: List[int] = Field(default_factory=list)
+    evidence: Optional[str] = None
+
+
 class SourceItem(BaseModel):
     id: int
     title: str
     url: str
     snippet: str
+    linked_repo: Optional[LinkedRepo] = None
 
 
 class SimilarRequest(BaseModel):
@@ -28,4 +44,7 @@ class SearchResponse(BaseModel):
     sections: Dict[str, str] = Field(default_factory=dict)
     sources: List[SourceItem] = Field(default_factory=list)
     results: List[SourceItem] = Field(default_factory=list)
+    claims: List[ClaimItem] = Field(default_factory=list)
+    follow_ups: List[str] = Field(default_factory=list)
+    cache_hit: bool = False
     latency_ms: int = 0
