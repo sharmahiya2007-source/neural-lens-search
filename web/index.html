@@ -960,11 +960,14 @@
     const PIN_STORAGE_KEY = "neurallens_pinned_sources";
 
     const DOMAIN_MAP = {
-      all: null,
-      github: ["github.com"],
-      reddit: ["reddit.com"],
-      arxiv: ["arxiv.org"],
-    };
+  academic: ["arxiv.org", "semanticscholar.org", "openreview.net", "acm.org"],
+  code: ["github.com", "huggingface.co", "docs.python.org"],
+};
+
+const FOCUS_LABELS = {
+  academic: "Academic",
+  code: "Code & Docs",
+};
 
     const SAMPLE_PROMPTS = [
       "FastAPI vs Flask for AI prototypes in 2026",
@@ -1393,6 +1396,41 @@
       // Default: quick & similar
       return `<p>${answerText.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`;
     }
+    function normalizeSearchResponse(raw = {}) {
+  const sources = Array.isArray(raw.sources)
+    ? raw.sources.map((src, idx) => ({
+        ...src,
+        id: src?.id ?? idx + 1,
+        linked_repo: src?.linked_repo && src.linked_repo.url ? src.linked_repo : null,
+      }))
+    : [];
+
+  const claims = Array.isArray(raw.claims)
+    ? raw.claims.map((item) => ({
+        claim: item?.claim ?? "",
+        status: ["supported", "partial", "unverified"].includes(item?.status)
+          ? item.status
+          : "unverified",
+        source_ids: Array.isArray(item?.source_ids) ? item.source_ids : [],
+        evidence: item?.evidence ?? "",
+      }))
+    : [];
+
+     const followups = Array.isArray(raw.followups)
+    ? raw.followups
+    : Array.isArray(raw.follow_ups)
+      ? raw.follow_ups
+      : [];
+
+  return {
+    ...raw,
+    sources,
+    claims,
+    followups,
+    follow_ups: followups,
+    cache_hit: Boolean(raw.cache_hit),
+  };
+}
 
     async function runSearch(query) {
       if (!searchHistory.includes(query)) {
@@ -1436,6 +1474,7 @@ const recency = RECENCY_MAP[daysVal] || document.getElementById("recencySelect")
           const response = await fetch(`/search?${params.toString()}`);
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const raw = await response.json();
+          const data = normalizeSearchResponse(raw);
 
           const cleanText = (str = "") =>
             str
@@ -1791,4 +1830,4 @@ const recency = RECENCY_MAP[daysVal] || document.getElementById("recencySelect")
     renderPinnedBoard();
   </script>
 </body>
-</html>
+</html> 
